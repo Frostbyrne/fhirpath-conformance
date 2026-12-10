@@ -13,7 +13,7 @@ tests are documented on the results page, not filed as bugs.
 | fhirpath.js | https://github.com/HL7/fhirpath.js/issues/197 | DateTime + duration computed in the host time zone; Decimal results typed Integer; System.Quantity .unit keeps its quotes |
 | fhirpath-py | https://github.com/beda-software/fhirpath-py/issues/123 | DateTime + calendar duration depends on server TZ; is/as precedence; true.toString() = 'True'; ''.startsWith('') false |
 | Firely .NET SDK | https://github.com/FirelyTeam/firely-net-sdk/issues/3791 | Quantity +/- and Time +/- duration throw; DateTime.toDate() keeps the offset |
-| octofhir fhirpath-rs | https://github.com/octofhir/fhirpath-rs/issues/204 (**FIXED** per maintainer in 0.5.12, 2026-12-10; to be confirmed in the next matrix run) | Quantity ordering uses the display unit; operators and toDate() accept multi-item collections |
+| octofhir fhirpath-rs | https://github.com/octofhir/fhirpath-rs/issues/204 | **FIXED in 0.5.12 (per maintainer, 2026-12-10).** Quantity ordering uses the display unit; operators and toDate() accept multi-item collections |
 | FHIR/fhir-test-cases (suite erratum) | https://github.com/FHIR/fhir-test-cases/issues/361 | `number + quantity` tests contradict the spec's `2 + 2 'cm' // empty`; calendar/UCUM tie-unit test |
 
 Earlier related reports from the UCUM audit (same account): medplum#11740, fhirpath-py#122, org.hl7.fhir.core#2949.
