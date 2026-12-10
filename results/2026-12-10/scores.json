@@ -1,0 +1,288 @@
+{
+ "fhirpath-js-r4": {
+  "engine": "fhirpath-js@6.0.0",
+  "suite": "r4",
+  "pass": 1381,
+  "fail": 156,
+  "error": 29,
+  "skip": 3,
+  "ran": 1566,
+  "pass_rate": 0.8819,
+  "lenient_pass": 1411,
+  "lenient_rate": 0.901,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 933,
+  "stable_pass": 868,
+  "stable_rate": 0.9303
+ },
+ "fhirpath-js-precise-r4": {
+  "engine": "fhirpath-js-precise@6.0.0",
+  "suite": "r4",
+  "pass": 1382,
+  "fail": 152,
+  "error": 32,
+  "skip": 3,
+  "ran": 1566,
+  "pass_rate": 0.8825,
+  "lenient_pass": 1413,
+  "lenient_rate": 0.9023,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 933,
+  "stable_pass": 868,
+  "stable_rate": 0.9303
+ },
+ "fhirpathpy-r4": {
+  "engine": "fhirpathpy@3.0.2",
+  "suite": "r4",
+  "pass": 1203,
+  "fail": 121,
+  "error": 242,
+  "skip": 3,
+  "ran": 1566,
+  "pass_rate": 0.7682,
+  "lenient_pass": 1215,
+  "lenient_rate": 0.7759,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 933,
+  "stable_pass": 782,
+  "stable_rate": 0.8382
+ },
+ "firely-r4": {
+  "engine": "firely-Hl7.Fhir.R4@6.10.0",
+  "suite": "r4",
+  "pass": 1261,
+  "fail": 150,
+  "error": 155,
+  "skip": 3,
+  "ran": 1566,
+  "pass_rate": 0.8052,
+  "lenient_pass": 1266,
+  "lenient_rate": 0.8084,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 933,
+  "stable_pass": 825,
+  "stable_rate": 0.8842
+ },
+ "hapi-r4": {
+  "engine": "hapi-r4@9.0.0 (core 6.10.3)",
+  "suite": "r4",
+  "pass": 1145,
+  "fail": 210,
+  "error": 211,
+  "skip": 3,
+  "ran": 1566,
+  "pass_rate": 0.7312,
+  "lenient_pass": 1147,
+  "lenient_rate": 0.7324,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 933,
+  "stable_pass": 891,
+  "stable_rate": 0.955
+ },
+ "hl7core-r4": {
+  "engine": "hl7core-r4@7.0.10",
+  "suite": "r4",
+  "pass": 1566,
+  "fail": 0,
+  "error": 0,
+  "skip": 3,
+  "ran": 1566,
+  "pass_rate": 1.0,
+  "lenient_pass": 1566,
+  "lenient_rate": 1.0,
+  "extension": {
+   "pass": 142
+  },
+  "stable_ran": 933,
+  "stable_pass": 933,
+  "stable_rate": 1.0
+ },
+ "medplum-r4": {
+  "engine": "medplum-core@5.2.18",
+  "suite": "r4",
+  "pass": 1058,
+  "fail": 390,
+  "error": 118,
+  "skip": 3,
+  "ran": 1566,
+  "pass_rate": 0.6756,
+  "lenient_pass": 1059,
+  "lenient_rate": 0.6762,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 933,
+  "stable_pass": 700,
+  "stable_rate": 0.7503
+ },
+ "octofhir-r4": {
+  "engine": "octofhir-fhirpath@0.5.11",
+  "suite": "r4",
+  "pass": 1409,
+  "fail": 124,
+  "error": 33,
+  "skip": 3,
+  "ran": 1566,
+  "pass_rate": 0.8997,
+  "lenient_pass": 1427,
+  "lenient_rate": 0.9112,
+  "extension": {
+   "pass": 107,
+   "error": 27,
+   "fail": 8
+  },
+  "stable_ran": 933,
+  "stable_pass": 913,
+  "stable_rate": 0.9786
+ },
+ "fhirpath-js-r5": {
+  "engine": "fhirpath-js@6.0.0",
+  "suite": "r5",
+  "pass": 1513,
+  "fail": 173,
+  "error": 35,
+  "skip": 11,
+  "ran": 1721,
+  "pass_rate": 0.8791,
+  "lenient_pass": 1553,
+  "lenient_rate": 0.9024,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 1055,
+  "stable_pass": 980,
+  "stable_rate": 0.9289
+ },
+ "fhirpath-js-precise-r5": {
+  "engine": "fhirpath-js-precise@6.0.0",
+  "suite": "r5",
+  "pass": 1514,
+  "fail": 169,
+  "error": 38,
+  "skip": 11,
+  "ran": 1721,
+  "pass_rate": 0.8797,
+  "lenient_pass": 1555,
+  "lenient_rate": 0.9035,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 1055,
+  "stable_pass": 980,
+  "stable_rate": 0.9289
+ },
+ "fhirpathpy-r5": {
+  "engine": "fhirpathpy@3.0.2",
+  "suite": "r5",
+  "pass": 1323,
+  "fail": 132,
+  "error": 266,
+  "skip": 11,
+  "ran": 1721,
+  "pass_rate": 0.7687,
+  "lenient_pass": 1335,
+  "lenient_rate": 0.7757,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 1055,
+  "stable_pass": 883,
+  "stable_rate": 0.837
+ },
+ "firely-r5": {
+  "engine": "firely-Hl7.Fhir.R5@6.10.0",
+  "suite": "r5",
+  "pass": 1393,
+  "fail": 166,
+  "error": 162,
+  "skip": 11,
+  "ran": 1721,
+  "pass_rate": 0.8094,
+  "lenient_pass": 1399,
+  "lenient_rate": 0.8129,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 1055,
+  "stable_pass": 933,
+  "stable_rate": 0.8844
+ },
+ "hapi-r5": {
+  "engine": "hapi-r5@9.0.0 (core 6.10.3)",
+  "suite": "r5",
+  "pass": 1300,
+  "fail": 202,
+  "error": 219,
+  "skip": 11,
+  "ran": 1721,
+  "pass_rate": 0.7554,
+  "lenient_pass": 1302,
+  "lenient_rate": 0.7565,
+  "extension": {
+   "error": 130,
+   "pass": 12
+  },
+  "stable_ran": 1055,
+  "stable_pass": 1008,
+  "stable_rate": 0.9555
+ },
+ "hl7core-r5": {
+  "engine": "hl7core-r5@7.0.10",
+  "suite": "r5",
+  "pass": 1721,
+  "fail": 0,
+  "error": 0,
+  "skip": 11,
+  "ran": 1721,
+  "pass_rate": 1.0,
+  "lenient_pass": 1721,
+  "lenient_rate": 1.0,
+  "extension": {
+   "pass": 136,
+   "fail": 6
+  },
+  "stable_ran": 1055,
+  "stable_pass": 1055,
+  "stable_rate": 1.0
+ },
+ "octofhir-r5": {
+  "engine": "octofhir-fhirpath@0.5.11",
+  "suite": "r5",
+  "pass": 1555,
+  "fail": 133,
+  "error": 33,
+  "skip": 11,
+  "ran": 1721,
+  "pass_rate": 0.9035,
+  "lenient_pass": 1575,
+  "lenient_rate": 0.9152,
+  "extension": {
+   "pass": 107,
+   "error": 27,
+   "fail": 8
+  },
+  "stable_ran": 1055,
+  "stable_pass": 1030,
+  "stable_rate": 0.9763
+ }
+}

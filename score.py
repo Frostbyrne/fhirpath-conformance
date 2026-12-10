@@ -199,6 +199,8 @@ def hypothesis(c, status, reason, r):
     if reason == "no-output":
         return "runner produced no line (crash)"
     if status == "error":
+        if "HAPI-0274" in err:
+            return "HAPI-0274: HapiWorkerContext.getUcumService() is unsupported (no UCUM in HAPI's FHIRPath)"
         if UNIMPL.search(err):
             f = fn_name(err)
             return f"not implemented: {f}" if f else "not implemented (function/feature)"
@@ -220,7 +222,35 @@ def hypothesis(c, status, reason, r):
     return f"wrong value ({g})"
 
 
+def kind_of(reason):
+    if reason.startswith("no-error:"):
+        return "no error where one is expected (" + reason.split(":", 1)[1] + ")"
+    if reason.startswith("error:") or reason in ("timeout", "no-output"):
+        return "engine error on a valid expression"
+    if reason in ("precision-only",):
+        return "precision only"
+    if reason in ("type-only", "precision+type"):
+        return "type name only"
+    if reason == "count:got-empty":
+        return "empty instead of a value"
+    if reason == "count:expected-empty":
+        return "a value instead of empty"
+    return "different value"
+
+
 # ---------------------------------------------------------------------------------------------------------------------
+
+def load_stable():
+    out = {}
+    for s in ("r4", "r5"):
+        p = os.path.join(HERE, "suite", f"stable-{s}.txt")
+        if os.path.exists(p):
+            out[s] = {l.strip() for l in open(p, encoding="utf-8") if l.strip()}
+    return out
+
+
+STABLE = load_stable()
+
 
 def load_cases():
     cases = {}
@@ -318,12 +348,21 @@ def main():
             if st == "pass" or why in ("precision-only", "type-only", "precision+type"):
                 lenient += 1
         ext = collections.Counter(res[k][c["id"]][0] for c in cases[s] if c["extension"])
+        st_ran = st_pass = 0
+        for c in cases[s]:
+            if c["extension"] or c["name"] not in STABLE.get(s, ()):
+                continue
+            st = res[k][c["id"]][0]
+            if st != "skip":
+                st_ran += 1
+                st_pass += st == "pass"
         ran = tot["pass"] + tot["fail"] + tot["error"]
         scores[f"{n}-{s}"] = {"engine": runs[k]["engine"], "suite": s, "pass": tot["pass"], "fail": tot["fail"],
                               "error": tot["error"], "skip": tot["skip"], "ran": ran,
                               "pass_rate": round(tot["pass"] / ran, 4) if ran else None,
                               "lenient_pass": lenient, "lenient_rate": round(lenient / ran, 4) if ran else None,
-                              "extension": dict(ext)}
+                              "extension": dict(ext), "stable_ran": st_ran, "stable_pass": st_pass,
+                              "stable_rate": round(st_pass / st_ran, 4) if st_ran else None}
     with open(os.path.join(out, "scores.json"), "w", encoding="utf-8") as f:
         json.dump(scores, f, indent=1)
 
@@ -337,13 +376,18 @@ def main():
          "polymorphics). *Strict* = the reference harness's rule (same count, type and text of every item). *Lenient* "
          "also accepts a result whose only differences are decimal trailing zeros or a type name (e.g. `string` for "
          "`id`). An engine error on a test that expects one (`invalid=`) is a pass, whatever the error.", "",
-         "| run | engine (as reported) | ran | pass | fail | error | strict | lenient | documentFunctions pass |",
-         "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+         "*Stable subset* = the tests that were already in the suite, unchanged (same expression, input, outputs), at "
+         "fhir-test-cases commit `f3c460b1` (2026-09-17); about 45% of today's tests were added or changed after it, "
+         "many together with fixes in org.hl7.fhir.core, so engines released earlier have had no chance to follow them "
+         "(`suite/stable-*.txt`).", "",
+         "| run | engine (as reported) | ran | pass | fail | error | strict | lenient | stable subset | documentFunctions pass |",
+         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for k in keys:
         x = scores[f"{k[0]}-{k[1]}"]
         e = x["extension"]
         L.append(f"| {k[0]}-{k[1]} | `{x['engine']}` | {x['ran']} | {x['pass']} | {x['fail']} | {x['error']} | "
                  f"{pct(x['pass'], x['ran'])} | {pct(x['lenient_pass'], x['ran'])} | "
+                 f"{pct(x['stable_pass'], x['stable_ran'])} ({x['stable_ran']}) | "
                  f"{e.get('pass', 0)}/{sum(v for kk, v in e.items() if kk != 'skip')} |")
     L.append("")
 
@@ -398,6 +442,37 @@ def main():
             only_ref_fail = [x for x in rows if x[2] == ["hl7core"]]
             L += [f"Failed by hl7core (the reference implementation) only: {len(only_ref_fail)}", ""]
 
+    # cross-engine clusters
+    L += ["## Cross-engine clusters", "",
+          "Core-suite tests failed by two or more runs of a suite, grouped by test group and by the kind of failure the "
+          "failing runs most often show. `reference` = whether hl7core (the reference implementation) passes them.", ""]
+    for s in ("r4", "r5"):
+        ks = [k for k in keys if k[1] == s]
+        if not ks:
+            continue
+        cl = collections.defaultdict(list)
+        for c in cases[s]:
+            if c["extension"] or c["skip"]:
+                continue
+            bad = [k for k in ks if res[k][c["id"]][0] in ("fail", "error")]
+            if len(bad) < 2:
+                continue
+            kinds = collections.Counter(kind_of(res[k][c["id"]][1]) for k in bad)
+            cl[(c["group"], kinds.most_common(1)[0][0])].append((c, bad))
+        L += [f"### {s}", "", "| group | kind | tests | runs failing (tests) | reference | examples |",
+              "|---|---|---:|---|---|---|"]
+        for (g, kind), items in sorted(cl.items(), key=lambda x: -len(x[1])):
+            runs_c = collections.Counter(k[0] for _, bad in items for k in bad)
+            refk = ("hl7core", s)
+            ref = "n/a"
+            if refk in res:
+                rp = sum(1 for c, _ in items if res[refk][c["id"]][0] == "pass")
+                ref = f"passes {rp}/{len(items)}"
+            ex = "<br>".join(f"{c['name']}: `{short(c['expression'], 50)}`".replace("|", "¦") for c, _ in items[:2])
+            L.append(f"| {g} | {kind} | {len(items)} | " + ", ".join(f"{n} ({v})" for n, v in runs_c.most_common()) +
+                     f" | {ref} | {ex} |")
+        L.append("")
+
     # clusters per run
     L += ["## Root-cause clusters per run", "",
           "Each failing (run, test) gets a hypothesis label from its failure reason, error text and group "
@@ -427,7 +502,7 @@ def main():
         f.write("\n".join(L) + "\n")
     for k in keys:
         x = scores[f"{k[0]}-{k[1]}"]
-        print(f"{k[0]}-{k[1]:3} {x['engine']:45} ran {x['ran']:5} strict {pct(x['pass'], x['ran']):>6} lenient {pct(x['lenient_pass'], x['ran']):>6}")
+        print(f"{k[0]}-{k[1]:3} {x['engine']:45} ran {x['ran']:5} strict {pct(x['pass'], x['ran']):>6} lenient {pct(x['lenient_pass'], x['ran']):>6} stable {pct(x['stable_pass'], x['stable_ran']):>6}")
 
 
 if __name__ == "__main__":

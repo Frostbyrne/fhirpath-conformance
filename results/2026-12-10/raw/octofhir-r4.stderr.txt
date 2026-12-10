@@ -1,0 +1,23 @@
+TRACE[test][0]: 'Jim'
+TRACE[test][1]: 'Peter'
+TRACE[test][2]: 'James'
+TRACE[n][0]: ''
+TRACE[n][1]: 'ONE'
+TRACE[n][2]: ''
+TRACE[n][3]: 'TWO'
+TRACE[n][4]: ''
+TRACE[n][5]: ''
+TRACE[n][6]: 'THREE'
+TRACE[n][7]: ''
+TRACE[n][8]: ''
+TRACE[test][0]: 'Peter'
+TRACE[test][1]: 'James'
+TRACE[test][2]: 'Jim'
+TRACE[test][3]: 'Peter'
+TRACE[test][4]: 'James'
+TRACE[test][0]: Collection['Peter', 'James']
+TRACE[test][1]: Collection['Jim']
+TRACE[test][2]: Collection['Peter', 'James']
+TRACE[c][0]: 'vital-signs'
+TRACE[codes][0]: 'vital-signs'
+TRACE[codes][1]: 'vital-signs2'

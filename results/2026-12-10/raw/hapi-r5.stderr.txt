@@ -1,0 +1,6 @@
+[main] INFO ca.uhn.fhir.util.VersionUtil - HAPI FHIR version 9.0.0 - Rev 28e4e97ccf
+[main] INFO ca.uhn.fhir.context.FhirContext - Creating new FHIR context for FHIR version [R5]
+[main] INFO ca.uhn.fhir.log.terminology_troubleshooting - Loading R5 Core+Extension packages into memory
+[main] INFO ca.uhn.fhir.util.XmlUtil - FHIR XML procesing will use StAX implementation 'Woodstox' version '6.4.0'
+[main] INFO ca.uhn.fhir.log.terminology_troubleshooting - Loaded 7027 Core+Extension resources in 8472ms
+[Thread-0] WARN ca.uhn.fhir.parser.LenientErrorHandler - Unknown attribute 'schemaLocation' found while parsing

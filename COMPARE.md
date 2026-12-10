@@ -83,3 +83,36 @@ every engine but kept out of the headline rates and reported in its own column.
 * Per-test time limit 20 s (Java: a worker thread per test; .NET: a task; Python: a worker process with a 2 GB
   address-space limit that is killed on timeout; Rust: a tokio timeout; Node: none needed in practice, the slowest test
   took 22 ms).
+
+## Runner set-up, and how each was checked
+
+Each runner sets its engine up the way the engine's own test harness or documentation does; the header comment of each
+runner says exactly how. Checks done before recording failures:
+
+* **hl7core**: mirrors `FHIRPathTests.java` (core's own runner for this suite): context from the `hl7.fhir.r4.core`
+  4.0.1 / `hl7.fhir.r5.core` 5.0.0 package with UCUM, the static check before evaluation (honouring
+  `skipStaticCheck`), the element model for `mode="element"`, and (R4) `setDoNotEnforceAsSingletonRule(false)` as that
+  harness sets it. It passes 99.9% of both suites, which checks the comparison rules too. Two runner differences from
+  the harness: no terminology functions are registered (so `entryIn()`/`resourcesIn()` with a value set find nothing),
+  and `SimpleWorkerContextBuilder.fromPackage()` is not used (in 7.0.10 it fails with "Duplicate Resource
+  http://hl7.org/fhir/spdx-license"; the runner loads the package into an empty context instead).
+* **hapi**: HAPI's public `IFhirPath` API only, as an application would use it. Needs `org.fhir:ucum` and
+  `hapi-fhir-validation(-resources-r4/r5)` on the classpath to start. HAPI's worker context has no UCUM service
+  (`HapiWorkerContext.getUcumService()` throws `HAPI-0274`), so every UCUM operation fails; that is how HAPI ships.
+  For the 38 tests with a `context`, `%resource` is not available (IFhirPath cannot pass it): 3 tests are affected.
+* **firely**: mirrors the SDK's own spec-suite test at tag v6.10.0. Check: every test in the SDK's own copy of the R4
+  suite that the SDK expects to pass (i.e. not in its `IGNORE_TESTCASES` list) passes here; all Firely failures are
+  either in its own known-failure list or in tests added to the suite since its copy was taken.
+* **fhirpath-js**: `%resource`/`%rootResource` passed in `envVars` (fhirpath.js does not set `%resource` itself);
+  `context` tests evaluate the context with `resolveInternalTypes: false` and evaluate on the resulting node. Run twice:
+  defaults, and `preciseMath: true`. `%sct`/`%loinc`/`%vs-*` are not passed (the FHIR spec defines them), so the 3
+  `testVariables` tests fail on them.
+* **fhirpathpy**: resources read with `Decimal` numbers; `%resource`/`%rootResource` passed; each test in a worker
+  process with a 2 GB address-space limit. On `1e999999999`, `Parameters.parameter[2].value ~ 1` runs out of that
+  memory (without the limit it kept growing on a development machine until it was stopped), and
+  `testLargeExponentDateAdd` does not finish in 20 s; both are recorded as errors.
+* **medplum**: Medplum's R4 StructureDefinitions indexed first (without them Medplum does not know element types);
+  `%resource`, `%rootResource`, `%context` passed as typed values. Medplum is an R4 system; it is not run on R5.
+* **octofhir**: as the crate's own official-suite runner (`fhirpath-dev-tools` test-runner at v0.5.11), minus the
+  terminology provider; input through the documented lossless `Collection::from_json_str` (which rejects the
+  `1e999999999` file: those tests are `load` errors); `%resource`/`%rootResource` set for `context` tests.

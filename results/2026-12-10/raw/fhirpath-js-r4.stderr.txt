@@ -1,0 +1,4 @@
+The quantity value was truncated from 7.7 days to 7 days in operation with 1973-12-25
+The quantity value was truncated from 7.7 days to 7 days in operation with 1973-12-25
+The quantity value was truncated from 7.7 days to 7 days in operation with 1973-12-25T00:00:00.000+10:00
+The quantity value was truncated from 7.7 days to 7 days in operation with 1973-12-25T00:00:00.000+10:00

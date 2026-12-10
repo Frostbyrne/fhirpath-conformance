@@ -1,0 +1,81 @@
+The following files have been resolved:
+   ca.uhn.hapi.fhir:org.hl7.fhir.validation:jar:7.0.10:compile -- module org.hl7.fhir.validation (auto)
+   ca.uhn.hapi.fhir:hapi-fhir-base:jar:8.10.0:compile -- module hapi.fhir.base (auto)
+   com.fasterxml.jackson.datatype:jackson-datatype-jsr310:jar:2.22.4:compile -- module com.fasterxml.jackson.datatype.jsr310
+   org.apache.commons:commons-text:jar:1.15.0:compile -- module org.apache.commons.text
+   commons-codec:commons-codec:jar:1.15:compile -- module org.apache.commons.codec [auto]
+   commons-io:commons-io:jar:2.17.0:compile -- module org.apache.commons.io
+   org.slf4j:jcl-over-slf4j:jar:2.0.16:compile -- module org.apache.commons.logging
+   com.google.code.findbugs:jsr305:jar:3.0.2:compile -- module jsr305 (auto)
+   jakarta.annotation:jakarta.annotation-api:jar:2.1.1:compile -- module jakarta.annotation
+   io.opentelemetry:opentelemetry-api:jar:1.68.0:compile -- module io.opentelemetry.api [auto]
+   io.opentelemetry:opentelemetry-context:jar:1.68.0:compile -- module io.opentelemetry.context [auto]
+   io.opentelemetry:opentelemetry-common:jar:1.68.0:compile -- module io.opentelemetry.common [auto]
+   ca.uhn.hapi.fhir:org.hl7.fhir.utilities:jar:7.0.10:compile -- module org.hl7.fhir.utilities (auto)
+   com.squareup.okio:okio:jar:3.18.2:compile -- module okio (auto)
+   com.ibm.icu:icu4j:jar:78.1:compile -- module com.ibm.icu [auto]
+   commons-net:commons-net:jar:3.9.0:compile -- module org.apache.commons.net [auto]
+   ca.uhn.hapi.fhir:org.hl7.fhir.dstu2:jar:7.0.10:compile -- module org.hl7.fhir.dstu2 (auto)
+   ca.uhn.hapi.fhir:org.hl7.fhir.dstu2016may:jar:7.0.10:compile -- module org.hl7.fhir.dstu2016may (auto)
+   ca.uhn.hapi.fhir:org.hl7.fhir.dstu3:jar:7.0.10:compile -- module org.hl7.fhir.dstu3 (auto)
+   ca.uhn.hapi.fhir:org.hl7.fhir.dstu3.support:jar:7.0.10:compile -- module org.hl7.fhir.dstu3.support (auto)
+   ca.uhn.hapi.fhir:org.hl7.fhir.model:jar:7.0.10:compile -- module org.hl7.fhir.model (auto)
+   ca.uhn.hapi.fhir:org.hl7.fhir.services:jar:7.0.10:compile -- module org.hl7.fhir.services (auto)
+   org.antlr:ST4:jar:4.0.8:compile -- module ST4 (auto)
+   org.antlr:antlr-runtime:jar:3.5.2:compile -- module antlr.runtime (auto)
+   org.apache.poi:poi:jar:5.4.1:compile -- module org.apache.poi.poi
+   org.apache.commons:commons-math3:jar:3.6.1:compile -- module commons.math3 (auto)
+   com.zaxxer:SparseBitSet:jar:1.3:compile -- module com.zaxxer.sparsebitset [auto]
+   org.apache.logging.log4j:log4j-api:jar:2.26.1:compile -- module org.apache.logging.log4j
+   org.apache.poi:poi-ooxml:jar:5.4.1:compile -- module org.apache.poi.ooxml
+   org.apache.xmlbeans:xmlbeans:jar:5.3.0:compile -- module org.apache.xmlbeans
+   com.github.virtuald:curvesapi:jar:1.08:compile -- module com.github.virtuald.curvesapi [auto]
+   org.apache.poi:poi-ooxml-full:jar:5.4.1:compile -- module org.apache.poi.ooxml.schemas
+   org.apache.httpcomponents:httpcore:jar:4.4.16:compile -- module org.apache.httpcomponents.httpcore [auto]
+   ca.uhn.hapi.fhir:org.hl7.fhir.standalone:jar:7.0.10:compile -- module org.hl7.fhir.standalone (auto)
+   ca.uhn.hapi.fhir:org.hl7.fhir.convertors:jar:7.0.10:compile -- module org.hl7.fhir.convertors (auto)
+   ca.uhn.hapi.fhir:org.hl7.fhir.r4b:jar:7.0.10:compile -- module org.hl7.fhir.r4b (auto)
+   org.xerial:sqlite-jdbc:jar:3.54.1.0:compile -- module org.xerial.sqlitejdbc
+   net.sf.saxon:Saxon-HE:jar:13.0:compile -- module Saxon.HE (auto)
+   org.xmlresolver:xmlresolver:jar:6.0.23:compile -- module org.xmlresolver.xmlresolver [auto]
+   org.xmlresolver:xmlresolver:jar:data:6.0.23:compile -- module org.xmlresolver.xmlresolver_data [auto]
+   org.codelibs:xpp3:jar:1.1.4c.0:compile -- module xpp3 (auto)
+   com.google.code.gson:gson:jar:2.13.1:compile -- module com.google.gson
+   com.google.errorprone:error_prone_annotations:jar:2.38.0:compile -- module com.google.errorprone.annotations
+   org.apache.commons:commons-compress:jar:1.27.1:compile -- module org.apache.commons.compress
+   org.apache.httpcomponents:httpclient:jar:4.5.14:compile -- module org.apache.httpcomponents.httpclient [auto]
+   commons-logging:commons-logging:jar:1.2:compile -- module commons.logging (auto)
+   org.apache.commons:commons-collections4:jar:4.4:compile -- module org.apache.commons.collections4 [auto]
+   org.commonmark:commonmark:jar:0.21.0:compile -- module org.commonmark [auto]
+   org.commonmark:commonmark-ext-gfm-tables:jar:0.21.0:compile -- module org.commonmark.ext.gfm.tables [auto]
+   org.thymeleaf:thymeleaf:jar:3.1.5.RELEASE:compile -- module thymeleaf [auto]
+   ognl:ognl:jar:3.4.17:compile -- module ognl [auto]
+   org.javassist:javassist:jar:3.22.0-GA:compile -- module javassist (auto)
+   org.attoparser:attoparser:jar:2.0.7.RELEASE:compile -- module attoparser [auto]
+   org.unbescape:unbescape:jar:1.1.6.RELEASE:compile -- module unbescape [auto]
+   com.google.guava:guava:jar:33.8.0-jre:compile -- module com.google.common
+   com.google.guava:failureaccess:jar:1.0.3:compile -- module com.google.common.util.concurrent.internal
+   com.google.guava:listenablefuture:jar:9999.0-empty-to-avoid-conflict-with-guava:compile -- module listenablefuture (auto)
+   org.jspecify:jspecify:jar:1.0.1:compile -- module org.jspecify
+   com.google.j2objc:j2objc-annotations:jar:3.1:compile -- module com.google.j2objc.annotations
+   org.apache.santuario:xmlsec:jar:4.0.4:compile -- module org.apache.santuario.xmlsec
+   com.fasterxml.woodstox:woodstox-core:jar:6.4.0:runtime -- module com.ctc.wstx
+   org.codehaus.woodstox:stax2-api:jar:4.2.1:runtime -- module org.codehaus.stax2
+   io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations:jar:2.33.1:compile -- module io.opentelemetry.instrumentation_annotations [auto]
+   ca.uhn.hapi.fhir:org.hl7.fhir.r5:jar:7.0.10:compile -- module org.hl7.fhir.r5 (auto)
+   org.eclipse.jgit:org.eclipse.jgit:jar:7.4.0.202509020913-r:compile -- module org.eclipse.jgit [auto]
+   com.googlecode.javaewah:JavaEWAH:jar:1.2.3:compile -- module com.googlecode.javaewah
+   org.slf4j:slf4j-api:jar:2.0.16:compile -- module org.slf4j
+   com.nimbusds:nimbus-jose-jwt:jar:10.0.2:compile -- module com.nimbusds.jose.jwt [auto]
+   net.sourceforge.plantuml:plantuml-mit:jar:1.2026.1:compile -- module net.sourceforge.plantuml [auto]
+   ca.uhn.hapi.fhir:org.hl7.fhir.r4:jar:7.0.10:compile -- module org.hl7.fhir.r4 (auto)
+   com.fasterxml.jackson.core:jackson-databind:jar:2.22.4:compile -- module com.fasterxml.jackson.databind
+   com.fasterxml.jackson.core:jackson-annotations:jar:2.22:compile -- module com.fasterxml.jackson.annotation
+   com.fasterxml.jackson.core:jackson-core:jar:2.22.4:compile -- module com.fasterxml.jackson.core
+   org.fhir:ucum:jar:1.0.11:compile -- module ucum (auto)
+   org.apache.commons:commons-lang3:jar:3.18.0:compile -- module org.apache.commons.lang3
+   com.squareup.okhttp3:okhttp-jvm:jar:5.3.2:compile -- module okhttp3
+   org.jetbrains.kotlin:kotlin-stdlib:jar:2.4.20:compile -- module kotlin.stdlib
+   com.squareup.okio:okio-jvm:jar:3.18.2:compile -- module okio [auto]
+   org.slf4j:slf4j-simple:jar:2.0.17:compile -- module org.slf4j.simple
+

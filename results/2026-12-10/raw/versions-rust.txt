@@ -1,0 +1,6 @@
+fhirpath-conformance-rust-runners v0.1.0 (/home/runner/work/fhirpath-conformance/fhirpath-conformance/runners/rust)
+[2m├──[0m octofhir-fhir-model v0.1.19
+[2m├──[0m octofhir-fhirpath v0.5.11
+[2m├──[0m octofhir-fhirschema v0.3.43
+[2m├──[0m serde_json v1.0.157
+[2m└──[0m tokio v1.54.1

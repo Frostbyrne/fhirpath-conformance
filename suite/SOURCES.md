@@ -64,3 +64,13 @@ that only the Java reference engine reports).
 | `r5/patient-name-extensions.json` | 458 | `25d3b1fa540fc4586bee49d5b56106a967d6339461a802fb5e0fa5bb8469b827` |
 | `r5/questionnaire-example.xml` | 4129 | `2394428e574905eceaf7f580c0b2faf1c3bf5cdac42fdabc99e3b266065709a6` |
 | `r5/valueset-example-expansion.xml` | 6873 | `2fd28a9377eedfe9c0ff17a5d1756c40bc88b393a889853b75b883283a75919d` |
+
+## Stable subset (`stable-r4.txt`, `stable-r5.txt`)
+
+Names of the tests that were in the suite at fhir-test-cases commit `f3c460b15e4e8509c1eeb3eda7d3f5032824b399`
+(2026-09-17) with the same expression, `invalid` attribute, input file and outputs as at the pinned commit above:
+r4 936 of 1711, r5 1063 of 1874. From October to December 2026 the suite file had dozens of commits adding tests,
+many of them alongside fixes in org.hl7.fhir.core, so `score.py` also reports each engine's pass rate on this older,
+unchanged subset. The 2026-09-17 files were fetched from
+`https://raw.githubusercontent.com/FHIR/fhir-test-cases/f3c460b15e4e8509c1eeb3eda7d3f5032824b399/<suite>/fhirpath/tests-fhir-<suite>.xml`
+only to compute these lists; they are not stored here.
