@@ -54,6 +54,9 @@ public class CoreR4 {
     }
     fp = new FHIRPathEngine(ctx);
     fp.setHostServices(new Host(ctx));
+    // FHIRPathTests.java (R4) does this before each test; with an R4 context the engine otherwise defaults to not
+    // enforcing the singleton rule for 'as'
+    fp.setDoNotEnforceAsSingletonRule(false);
     String engine = "hl7core-r4@" + version();
     Harness.main(engine, a[0], a[1], CoreR4::run);
   }

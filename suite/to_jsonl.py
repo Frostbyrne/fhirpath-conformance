@@ -20,6 +20,7 @@ One line per test, in file order:
   predicate    true when predicate="true" (the result is converted to a Boolean before comparison), else false
   ordered      false when ordered="false" (outputs compared as a multiset), else true
   version      the FHIRPath version the test requires (e.g. "2.1.0"), or null for 2.0.0 (normative)
+  skipStaticCheck  true when the reference harness skips its static check for the test
   skip         null, or the reason no engine is run on it (see COMPARE.md "Suite-level skips")
   extension    true for groups that test functions outside FHIRPath and FHIR (the documentFunctions group,
                mode="custom"): run, but reported separately and left out of headline pass rates
@@ -89,6 +90,7 @@ def convert(suite):
                 "predicate": t.get("predicate") == "true",
                 "ordered": t.get("ordered") != "false",
                 "version": t.get("version") or None,
+                "skipStaticCheck": t.get("skipStaticCheck") == "true",
                 "skip": skip_reason(t, mode, expr),
                 "extension": g.get("mode") == "custom",
             })
