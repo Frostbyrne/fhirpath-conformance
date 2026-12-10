@@ -11,3 +11,4 @@ runners/hapi/src/main/java/Harness.java
 runners/hl7core/src/main/java/Harness.java
 scout/
 runners/firely/*/bin/
+drafts/
