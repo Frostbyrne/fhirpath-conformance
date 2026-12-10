@@ -9,3 +9,4 @@ scored/
 __pycache__/
 runners/hapi/src/main/java/Harness.java
 runners/hl7core/src/main/java/Harness.java
+scout/

@@ -19,8 +19,8 @@ case "$tc" in
   java)
     for p in hapi hl7core; do
       cp runners/java-common/Harness.java "runners/$p/src/main/java/"
-      (cd "runners/$p" && mvn -q -B package dependency:build-classpath -Dmdep.outputFile=cp.txt -DskipTests) || echo "BUILD FAILED $p"
-      (cd "runners/$p" && mvn -q -B dependency:list -DoutputFile=../../out/versions-java-$p.txt) || true
+      (cd "runners/$p" && mvn -q -B -s "$REPO_ROOT/ci/maven-settings.xml" -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=15000 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 package dependency:build-classpath -Dmdep.outputFile=cp.txt -DskipTests) || echo "BUILD FAILED $p"
+      (cd "runners/$p" && mvn -q -B -s "$REPO_ROOT/ci/maven-settings.xml" -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=15000 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 dependency:list -DoutputFile=../../out/versions-java-$p.txt) || true
     done
     HCP="runners/hapi/target/classes:$(cat runners/hapi/cp.txt)"
     CCP="runners/hl7core/target/classes:$(cat runners/hl7core/cp.txt)"
