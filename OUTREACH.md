@@ -51,3 +51,4 @@ Spec references for item 2: N1 6.8 precedence ("#03 unary + and -", "#05 +, -", 
 
 Matrix: https://github.com/Frostbyrne/fhirpath-conformance (run 2026-12-10, hapi-r4/hapi-r5 9.0.0 with core 6.10.3). Stable-subset HAPI failures other than the semantic-check rows (HAPI's IFhirPath has no static check) are almost all item 1.
 | 2026-12-10 | octofhir/fhirpath-rs#204 FIXED: all five cases in octofhir-fhirpath 0.5.12 (UCUM-code ordering, multi-item operands rejected, and others), with regression tests; closed | fixed upstream |
+| 2026-12-10 | HL7/fhirpath.js#197: acknowledged by NLM maintainer (yuriy-sedinkin), will look into it | acknowledged |
