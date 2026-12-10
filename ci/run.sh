@@ -24,10 +24,10 @@ case "$tc" in
     done
     HCP="runners/hapi/target/classes:$(cat runners/hapi/cp.txt)"
     CCP="runners/hl7core/target/classes:$(cat runners/hl7core/cp.txt)"
-    run hapi r4 java -Xmx3g -cp "$HCP" HapiR4
-    run hapi r5 java -Xmx3g -cp "$HCP" HapiR5
-    run hl7core r4 java -Xmx3g -cp "$CCP" CoreR4
-    run hl7core r5 java -Xmx3g -cp "$CCP" CoreR5
+    run hapi r4 java -Xmx4g -cp "$HCP" HapiR4
+    run hapi r5 java -Xmx4g -cp "$HCP" HapiR5
+    run hl7core r4 java -Xmx4g -cp "$CCP" CoreR4
+    run hl7core r5 java -Xmx4g -cp "$CCP" CoreR5
     ;;
   node)
     for p in fhirpath-js medplum; do (cd "runners/$p" && npm ci --no-audit --no-fund) || echo "INSTALL FAILED $p"; done

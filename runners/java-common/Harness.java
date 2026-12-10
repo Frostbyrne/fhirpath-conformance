@@ -24,6 +24,8 @@ import java.util.concurrent.TimeoutException;
 
 public final class Harness {
   public static final ObjectMapper M = new ObjectMapper();
+  /** Longer values are cut (an engine that writes out 1e999999999 in full makes a billion-character string). */
+  static final int MAX_VALUE = 100_000;
 
   /** An engine error in a known phase. */
   public static final class PhaseException extends Exception {
@@ -75,7 +77,9 @@ public final class Harness {
           for (String[] it : r) {
             ObjectNode i = a.addObject();
             i.put("type", it[0]);
-            if (it[1] == null) i.putNull("value"); else i.put("value", it[1]);
+            if (it[1] == null) i.putNull("value");
+            else if (it[1].length() > MAX_VALUE) i.put("value", it[1].substring(0, 200) + "...[truncated by the runner: " + it[1].length() + " characters]");
+            else i.put("value", it[1]);
           }
           o.putNull("error");
           o.putNull("phase");

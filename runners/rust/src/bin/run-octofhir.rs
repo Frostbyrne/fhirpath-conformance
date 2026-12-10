@@ -3,8 +3,8 @@
 // the terminology provider (the terminology tests are skipped): EmbeddedSchemaProvider for the case's suite (R4 or R5),
 // create_function_registry(), FhirPathEngine::new(registry, provider). Input: the case's JSON file read with
 // Collection::from_json_str (the crate's documented lossless path: decimals keep their digits).
-// A case with a context: the context is evaluated first and the expression is evaluated on its single result (so
-// %resource there is that element: the public EvaluationContext has no separate root).
+// A case with a context: the context is evaluated first and the expression is evaluated on its single result, with
+// %resource and %rootResource set to the input resource through EvaluationContext::set_variable.
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::sync::Arc;
@@ -94,8 +94,11 @@ async fn main() {
                 }
                 None => Collection::empty(),
             };
+            let root_item = coll.first().cloned();
             let mut focus = coll;
+            let mut on_element = false;
             if let Some(ctx) = c["context"].as_str() {
+                on_element = true;
                 let ec = EvaluationContext::new(focus.clone(), provider.clone(), None, None, None);
                 let r = engine.evaluate(ctx, &ec).await.map_err(|e| ("eval".to_string(), e.to_string()))?;
                 let items: Vec<FhirPathValue> = r.value.iter().cloned().collect();
@@ -103,6 +106,14 @@ async fn main() {
                 focus = Collection::single(items[0].clone());
             }
             let ec = EvaluationContext::new(focus, provider.clone(), None, None, None);
+            if on_element {
+                // the focus is an element of the input: %resource / %rootResource stay the input resource
+                // (EvaluationContext::set_variable, as a validator host does for an element's invariant)
+                if let Some(rv) = root_item.clone() {
+                    ec.set_variable("resource".to_string(), rv.clone());
+                    ec.set_variable("rootResource".to_string(), rv);
+                }
+            }
             let r = tokio::time::timeout(timeout, engine.evaluate(&expr, &ec)).await
                 .map_err(|_| ("timeout".to_string(), format!("no answer within {} s", timeout.as_secs())))?
                 .map_err(|e| ("eval".to_string(), e.to_string()))?;
