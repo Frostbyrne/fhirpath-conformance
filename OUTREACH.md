@@ -11,7 +11,7 @@ tests are documented on the results page, not filed as bugs.
 |---|---|---|
 | Medplum | https://github.com/medplum/medplum/issues/11750 | Set functions inside select()/where() evaluate their argument against the root resource; is()/ofType() misclassify String and Decimal. Date arithmetic (#11424) and quantity units (#11740) are already filed and were not repeated. |
 | fhirpath.js | https://github.com/HL7/fhirpath.js/issues/197 | DateTime + duration computed in the host time zone; Decimal results typed Integer; System.Quantity .unit keeps its quotes |
-| fhirpath-py | https://github.com/beda-software/fhirpath-py/issues/123 | DateTime + calendar duration depends on server TZ; is/as precedence; true.toString() = 'True'; ''.startsWith('') false |
+| fhirpath-py | https://github.com/beda-software/fhirpath-py/issues/123 | **FIXED in 3.0.3 (items 1-4, verified 2026-12-10).** DateTime + calendar duration depends on server TZ; is/as precedence; true.toString() = 'True'; ''.startsWith('') false |
 | Firely .NET SDK | https://github.com/FirelyTeam/firely-net-sdk/issues/3791 | Quantity +/- and Time +/- duration throw; DateTime.toDate() keeps the offset |
 | octofhir fhirpath-rs | https://github.com/octofhir/fhirpath-rs/issues/204 | **FIXED in 0.5.12 (per maintainer, 2026-12-10).** Quantity ordering uses the display unit; operators and toDate() accept multi-item collections |
 | FHIR/fhir-test-cases (suite erratum) | https://github.com/FHIR/fhir-test-cases/issues/361 | `number + quantity` tests contradict the spec's `2 + 2 'cm' // empty`; calendar/UCUM tie-unit test |
@@ -60,3 +60,4 @@ Matrix: https://github.com/Frostbyrne/fhirpath-conformance (run 2026-12-10, hapi
 | 2026-12-10 | octofhir/fhirpath-rs#204 | Closed; maintainer reports all five cases fixed in 0.5.12; thank-you posted |
 | 2026-12-10 | HL7/fhirpath.js#197 | Maintainer acknowledged (will look into it) |
 | 2026-12-10 | FirelyTeam/firely-net-sdk#3791 | A contributor (sham-2510) reproduced all three on develop and plans a fix |
+| 2026-12-10 | beda-software/fhirpath-py#123 | Closed; items 1-4 fixed in 3.0.3. Verified on 3.0.3 under TZ=UTC and America/New_York; thank-you posted |
