@@ -50,3 +50,4 @@ Equality and equivalence on Quantity values throw, even when the units are ident
 Spec references for item 2: N1 6.8 precedence ("#03 unary + and -", "#05 +, -", "#07 |", "#09 ="); N1 6.1.1 ("Decimal : values must be equal, trailing zeroes after the decimal are ignored"); 3.0.0-ballot join(): "If the input is empty, the result is empty."
 
 Matrix: https://github.com/Frostbyrne/fhirpath-conformance (run 2026-12-10, hapi-r4/hapi-r5 9.0.0 with core 6.10.3). Stable-subset HAPI failures other than the semantic-check rows (HAPI's IFhirPath has no static check) are almost all item 1.
+| 2026-12-10 | octofhir/fhirpath-rs#204 FIXED: all five cases in octofhir-fhirpath 0.5.12 (UCUM-code ordering, multi-item operands rejected, and others), with regression tests; closed | fixed upstream |
