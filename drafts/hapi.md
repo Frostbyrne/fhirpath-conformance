@@ -1,0 +1,29 @@
+TITLE: [HUMAN NOTE, not for posting as written] IFhirPath: Quantity = / ~ throws HAPI-0274/HAPI-0216 even for identical units; separately, core bump should target >= 7.0.10 for FHIRPath fixes
+
+FACTUAL NOTE FOR A HUMAN TO REWRITE IN THEIR OWN WORDS. HAPI's AI_POLICY.md forbids AI-written issues and comments and forbids autonomous agents. Do not paste this text. If you include any of it, put it in a `>` quote block, disclose it as AI-generated, and add your own commentary.
+
+Setup checked (2026-12-10). HAPI 9.0.0 is the latest release on Maven Central; its BOM pins org.hl7.fhir.core 6.10.3, and master pins 6.10.4. I used the public API only: `FhirContext.forR4Cached().newFhirPath().evaluate(resource, expr, IBase.class)` and the same with forR5Cached. Resources were inline, with no context variables, so harness artifacts are ruled out. I re-ran with core forced to 6.10.4, 7.0.0, 7.0.1, 7.0.2, 7.0.5, 7.0.8, 7.0.9 and 7.0.10.
+
+1) HAPI-side bug, not fixed by any core version:
+Equality and equivalence on Quantity values throw, even when the units are identical.
+- `1 'mg' = 1 'mg'` throws UnsupportedOperationException HAPI-0274 (R4) or HAPI-0216 (R5).
+- The same happens for `1 day = 1 day`, `1 'mg' ~ 1 'mg'`, and `Observation.value = 185 'kg'` on an Observation whose valueQuantity is 185 kg (UCUM).
+- `Observation.value > 100 'kg'` also throws on core 6.10.x. `5 'mg' > 1 'mg'` returns true.
+- Stack: HapiWorkerContext.getUcumService() (r4 line 374, r5 line 307) is called from FHIRPathEngine.qtyEqual, qtyEquivalent, opGreater and opLessThan.
+- Cause: core's qtyEqual (r4, 6.10.3) does `if (worker.getUcumService() != null) { ...canonical compare... }` and otherwise falls back to comparing values that have the same code. HAPI's worker context throws instead of returning null, so the fallback is never reached.
+- Possible fixes: return null, or supply `new UcumEssenceService(...)`; org.fhir:ucum is already required on the classpath by FhirPathR4.
+- Spec, FHIRPath N1 6.1.1 Quantity Equality: "Implementations are not required to fully support operations on units, but they must at least respect units, recognizing when units differ."
+- I found no existing HAPI issue or PR. Searched: ucum, UcumService, HAPI-0274, and fhirpath titles, open and closed. Open PR #8981 does not touch getUcumService.
+
+2) Core FHIRPath bugs that HAPI inherits. These are fixed upstream but need a core bump to at least 7.0.10; PR #8981 currently targets 7.0.9.
+- `100 = 1.0` returns true (also `10 = 1.0` and `200 = 2.0`). Fixed in core 7.0.2, so 7.0.9 would fix it.
+- `(1 + 2) is Integer` returns false and `(1 + 2) is integer` returns true. Fixed only in 7.0.10.
+- `-1 + 2 = 1` returns false, and `-1 + 2 = 1 and true` throws. Fixed only in 7.0.10.
+- `name[0].given = 'Peter' | 'James'` returns the given strings rather than true. Fixed only in 7.0.10.
+- `{}.join(',')` returns one empty string instead of empty. Fixed by 7.0.10.
+- The 7.0.10 release notes also add `setLegacyFunctionArgumentFocus(true)` specifically "for users that depend on it (HAPI)" for the R4 engine.
+- With HAPI 9.0.0 plus core 7.0.10, the R5 newFhirPath() fails at construction with HAPI-2861 (HapiWorkerContext.getDefinitionsVersion). PR #8981 changes that method to return 0.
+
+Spec references for item 2: N1 6.8 precedence ("#03 unary + and -", "#05 +, -", "#07 |", "#09 ="); N1 6.1.1 ("Decimal : values must be equal, trailing zeroes after the decimal are ignored"); 3.0.0-ballot join(): "If the input is empty, the result is empty."
+
+Matrix: https://github.com/Frostbyrne/fhirpath-conformance (run 2026-12-10, hapi-r4/hapi-r5 9.0.0 with core 6.10.3). Stable-subset HAPI failures other than the semantic-check rows (HAPI's IFhirPath has no static check) are almost all item 1.

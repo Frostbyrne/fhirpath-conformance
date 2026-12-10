@@ -1,0 +1,686 @@
+[
+ {
+  "key": "medplum",
+  "repo": "medplum/medplum",
+  "findings": [
+   {
+    "id": "F1-setfn-arg-context",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "r4/testUnion10, r4/testUnion11 (stable); same root cause affects combine/intersect/exclude/subsetOf/supersetOf (and join separator)",
+    "repro": "@medplum/core 5.2.18 (= latest npm; main packages/core/src/fhirpath/functions.ts unchanged): evalFhirPath('Patient.name.select(use.union(given))', {resourceType:'Patient',name:[{use:'official',given:['Peter','James']},{use:'usual',given:['Jim']}]}) -> [\"official\",\"usual\"]; 'Patient.name.select(use | given)' -> [official,Peter,James,usual,Jim]; 'Patient.name.select(use.union($this.given))' -> [official,usual]; 'Patient.name.select(use.union(resourceType))' -> [official,Patient,usual,Patient]. BP panel: Observation.component.all(code.coding.code.subsetOf(code.coding.code)) -> [false]; Observation.component.where(code.coding.code.exclude(code.coding.code).empty()).count() -> [0] (expected true / 2). Root cause: getRootInput() walks to the OUTERMOST $this, so the `other` argument is evaluated against the root resource. Same with and without StructureDefinitions indexed; TZ-independent.",
+    "spec_quote": "3.0.0 and 3.1.0-ballot union(): \"e.g. name.select(use.union(given)) is the same as name.select(use | given), noting that the union function does not introduce an iteration context, in this example the select introduces the iteration context on the name property.\" N1 2.0.0: \"a.union(b) is synonymous with a | b\"; \"$this ... represent[s] the item from the input collection currently under evaluation\".",
+    "clinical_impact": "Set functions inside where/select/all/exists silently compare against the parent resource (e.g. panel code instead of component code), so invariants/search expressions over repeating elements give wrong booleans without error.",
+    "existing": "No issue/PR found (all 3045 issues and 4000 recent PRs scanned locally; open fhirpath PRs 11714/11665/11721/11559/10186 do not change getRootInput). Behaviour introduced deliberately by PR #4601 (2024) to fix top-level $this; testUnion10/11 absent from medplum's copy of the suite."
+   },
+   {
+    "id": "F2-string-is-String",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "r4/testTypeNames41-44, testResultTypes23/24/59-62/74 (added after stable cut)",
+    "repro": "evalFhirPath(\"'abc' is String\", {}) -> [false]; \"'abc'.is(System.String)\" -> [false]; \"('abc' | 1).ofType(String)\" -> []; \"'abc'.as(String)\" -> []; \"'abc'.type().name\" -> []. Conversely \"'2020-01-01'.is(Date)\" -> [true], \"'T10:00'.is(Time)\" -> [true]. fhirPathIs() has no 'String' case and falls back to typedValue.type === 'String' while literals are typed 'string'; Date/Time cases test the string's shape.",
+    "spec_quote": "N1 \u00a76.3.1 is: \"this operator returns true if the type of the left operand is the type specified in the second operand, or a subclass thereof. If the input value is not of the type, this operator returns false.\" \u00a74.1.2: \"String literals are surrounded by single-quotes\" (System.String).",
+    "clinical_impact": "ofType(String)/is String filters drop every string; string data shaped like a date passes is(Date).",
+    "existing": "Not in medplum skip list (their skips are testType9/10/12/14/22 FHIR-vs-System boolean); no issue found."
+   },
+   {
+    "id": "F3-decimal-is-Integer",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "r4/testIntegerLiteralIsNotDecimal (stable, test.skip in medplum) ; 2.5 direction not in suite",
+    "repro": "\"2.5.is(Integer)\" -> [true]; \"2.5.type().name\" -> [\"Integer\"]; \"(2.5 | 3).ofType(Integer)\" -> [2.5,3]; \"2.5.as(Integer)\" -> [2.5]; Observation.valueQuantity.value(72.5).is(Integer) -> [true] even with R4 model indexed. fhirPathIs: case 'Decimal': case 'Integer': return typeof value === 'number'.",
+    "spec_quote": "N1 \u00a74.1.3 \"The Integer type represents whole numbers\"; \u00a74.1.4 \"The Decimal type represents real values\"; \u00a76.3.1 is(): \"If the input value is not of the type, this operator returns false.\"",
+    "clinical_impact": "Decimal measurements (72.5 kg) classified as Integer; ofType(Integer) keeps fractional values.",
+    "existing": "1.is(Decimal) direction is test.skip('testIntegerLiteralIsNotDecimal') in medplum fhirpath.test.ts (known); the decimal-reported-as-Integer direction is not covered by any skip or issue."
+   },
+   {
+    "id": "D1-date-plus-quantity",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "testPlusDate1-22, testPlus6, testMinus5/6",
+    "repro": "'@1973-12-25 + 7 days' -> ['1973-12-257']; '@1974-12-25 - 7 days' -> [NaN]; Patient.birthDate(2010-06-15) + 18 years <= today() -> [true] (child classified adult)",
+    "existing": "medplum#11424 (open) part 1",
+    "clinical_impact": "Age/interval logic wrong; already reported."
+   },
+   {
+    "id": "D2-mixed-precision-compare",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "testEquality19, testNEquality13, testLessThan23-25, testLessOrEqual23-25, testGreatorOrEqual23-25, testGreaterThan23-25, testPeriodInvariantOld",
+    "repro": "'@2018-03 < @2018-03-01' -> [true] (expected empty); '@2012-04-15 = @2012-04-15T10:00:00' -> [false]",
+    "existing": "medplum#11424 part 3"
+   },
+   {
+    "id": "D3-nonfinite-results",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "testDivide6, testDiv5, testMod5, testSqrt2, testPower3",
+    "repro": "'1 / 0' -> [Infinity]; '(-1).sqrt()' -> [NaN]",
+    "existing": "medplum#11424 part 2"
+   },
+   {
+    "id": "D4-quantity-units",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "testQuantity*, Comparable1-3",
+    "repro": "see #11740",
+    "existing": "medplum#11740 (ours)"
+   },
+   {
+    "id": "S1-tz-mismatch-equality",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": true,
+    "test_ids": "testEquality23, testNEquality17",
+    "repro": "'@2012-04-15T15:00:00Z = @2012-04-15T10:00:00' -> [false] under TZ=UTC, Australia/Sydney, America/Los_Angeles; suite expects empty",
+    "spec_quote": "N1: \"For DateTime values that do not have a timezone offsets, whether or not to provide a default timezone offset is a policy decision.\""
+   },
+   {
+    "id": "K1-fhir-vs-system-boolean",
+    "verdict": "KNOWN_SKIPPED",
+    "in_stable_subset": true,
+    "test_ids": "testType9, testType10, testType12, testType14, testType22",
+    "repro": "Patient.active.is(System.Boolean) -> [true]",
+    "existing": "test.skip in medplum fhirpath.test.ts with TODO 'requires System-vs-FHIR namespace semantics'"
+   },
+   {
+    "id": "K2-decimal-toString",
+    "verdict": "KNOWN_SKIPPED",
+    "in_stable_subset": true,
+    "test_ids": "testDecimalLiteralToString, testToString4",
+    "repro": "'1.0.toString()' -> ['1']",
+    "existing": "medplum's own copy asserts ['1'] for testDecimalLiteralToString; testToString4 test.skip"
+   },
+   {
+    "id": "N1-boundary-precision",
+    "verdict": "NOT_IMPLEMENTED",
+    "in_stable_subset": true,
+    "test_ids": "LowBoundary*, HighBoundary*, Precision*, Comparable*",
+    "repro": "'@2014.precision()' -> Error: Unrecognized function"
+   }
+  ],
+  "ai_policy": "There is no explicit AI-contribution policy. I checked AGENTS.md, CLAUDE.md (which just contains \"@AGENTS.md\"), .github/ and packages/docs/content/docs/contributing/_index.md. AGENTS.md only gives instructions to AI coding agents working in the repo; it does not mention AI-generated issues or PRs. The relevant rules are about who may contribute. The contributing guide says: \"If you're not yet an established contributor, your pull request needs to be linked to an issue labeled `open-to-community` ... Pull requests that aren't linked to a qualifying issue are closed automatically\". It also says: \"If you found a technical bug on Medplum ... [Open a new issue](https://github.com/medplum/medplum/issues/new) describing the changes you'd like to see\". The issue gate (.github/workflows/vouch-check-issue.yml, mitchellh/vouch) runs with `require-vouch: false`, so anyone can open an issue and only denounced users are auto-closed. Our earlier issue #11740 is open with no labels and no comments yet. So: file an issue, with the AI disclosure line. Don't open a PR unless a maintainer adds `open-to-community`.",
+  "action": "new_issue",
+  "issue_title": "FHIRPath: set functions inside select()/where() evaluate their argument against the root resource; is()/ofType() misclassify String and Decimal values",
+  "issue_body": "Found while running the official FHIRPath test suite (fhir-test-cases `tests-fhir-r4.xml`) across several engines. Version: `@medplum/core@5.2.18`, the latest on npm. The code paths below are the same on `main` (`packages/core/src/fhirpath/functions.ts`, `utils.ts`). The results are the same with and without the R4 StructureDefinitions indexed and do not depend on the process timezone. None of the items below overlaps #11424 (date arithmetic, precision comparisons, non-finite results) or #11740 (quantity units).\n\n### 1. `union` / `combine` / `intersect` / `exclude` / `subsetOf` / `supersetOf` inside `select()`/`where()`/`all()` evaluate `other` against the root resource\n\n```js\n// npm i @medplum/core@5.2.18\nconst { evalFhirPath } = require('@medplum/core');\nconst patient = { resourceType: 'Patient', name: [\n  { use: 'official', given: ['Peter', 'James'] }, { use: 'usual', given: ['Jim'] } ] };\nconst bp = { resourceType: 'Observation', status: 'final',\n  code: { coding: [{ system: 'http://loinc.org', code: '85354-9' }] },\n  component: [\n    { code: { coding: [{ system: 'http://loinc.org', code: '8480-6' }] }, valueQuantity: { value: 120, code: 'mm[Hg]' } },\n    { code: { coding: [{ system: 'http://loinc.org', code: '8462-4' }] }, valueQuantity: { value: 80, code: 'mm[Hg]' } } ] };\nfor (const [e, r] of [\n  ['Patient.name.select(use | given)', patient],\n  ['Patient.name.select(use.union(given))', patient],\n  ['Patient.name.select(use.union($this.given))', patient],\n  ['Patient.name.select(use.union(resourceType))', patient],\n  ['Observation.component.select(code.coding.code.combine(valueQuantity.code))', bp],\n  ['Observation.component.all(code.coding.code.subsetOf(code.coding.code))', bp],\n  ['Observation.component.where(code.coding.code.exclude(code.coding.code).empty()).count()', bp],\n]) console.log(e, '=>', JSON.stringify(evalFhirPath(e, r)));\n```\n\n| expression | actual | expected |\n|---|---|---|\n| `Patient.name.select(use \\| given)` | `[\"official\",\"Peter\",\"James\",\"usual\",\"Jim\"]` | same (correct) |\n| `Patient.name.select(use.union(given))` | `[\"official\",\"usual\"]` | `[\"official\",\"Peter\",\"James\",\"usual\",\"Jim\"]` |\n| `Patient.name.select(use.union($this.given))` | `[\"official\",\"usual\"]` | `[\"official\",\"Peter\",\"James\",\"usual\",\"Jim\"]` |\n| `Patient.name.select(use.union(resourceType))` | `[\"official\",\"Patient\",\"usual\",\"Patient\"]` | `[\"official\",\"usual\"]` (a HumanName has no `resourceType`) |\n| `Observation.component.select(code.coding.code.combine(valueQuantity.code))` | `[\"8480-6\",\"8462-4\"]` | `[\"8480-6\",\"mm[Hg]\",\"8462-4\",\"mm[Hg]\"]` |\n| `Observation.component.all(code.coding.code.subsetOf(code.coding.code))` | `[false]` | `[true]` |\n| `Observation.component.where(code.coding.code.exclude(code.coding.code).empty()).count()` | `[0]` | `[2]` |\n\n`getRootInput()` walks up to the outermost `$this`, so the argument is evaluated against the resource rather than the current iteration item. In the last two rows the panel's own code (`85354-9`) is compared with each component's code. That is correct at the top level, which is why the existing tests pass. Inside an iteration, the innermost `$this` (the current item) should be the focus. The official tests `testUnion10` (`name.select(use.union($this.given)).count()` = 8) and `testUnion11` (`name.select(use.union(given)).count()` = 8) cover this. Both have been in the suite unchanged since before 2026-09.\n\nSpec: FHIRPath 3.0.0 (and the 3.1.0 ballot), `union()`: \"e.g. `name.select(use.union(given))` is the same as `name.select(use | given)`, noting that the union function does not introduce an iteration context, in this example the select introduces the iteration context on the name property.\" FHIRPath 2.0.0 (N1) \u00a75.4.1: \"`a.union(b)` is synonymous with `a | b`\". \u00a75 Functions: \"`$this` \u2026 represent[s] the item from the input collection currently under evaluation\".\n\n### 2. `is` / `ofType` / `as` / `type()` misclassify String and Decimal values\n\n```js\nfor (const e of [\n  \"'abc' is String\", \"'abc'.is(System.String)\", \"('abc' | 1).ofType(String)\", \"'abc'.as(String)\",\n  \"'2020-01-01'.is(Date)\", \"'T10:00'.is(Time)\",\n  \"2.5.is(Integer)\", \"2.5.type().name\", \"(2.5 | 3).ofType(Integer)\",\n]) console.log(e, '=>', JSON.stringify(evalFhirPath(e, {})));\n```\n\n| expression | actual | expected |\n|---|---|---|\n| `'abc' is String` / `'abc'.is(System.String)` | `[false]` | `[true]` |\n| `('abc' \\| 1).ofType(String)` | `[]` | `[\"abc\"]` |\n| `'abc'.as(String)` | `[]` | `[\"abc\"]` |\n| `'2020-01-01'.is(Date)` | `[true]` | `[false]` (it is a String) |\n| `'T10:00'.is(Time)` | `[true]` | `[false]` |\n| `2.5.is(Integer)` | `[true]` | `[false]` |\n| `2.5.type().name` | `[\"Integer\"]` | `[\"Decimal\"]` |\n| `(2.5 \\| 3).ofType(Integer)` | `[2.5, 3]` | `[3]` |\n\nThe same happens on resource data: an `Observation.valueQuantity.value` of `72.5` gives `.is(Integer)` = `true`, even with the R4 model indexed. In `fhirPathIs()`, `case 'Decimal': case 'Integer': return typeof value === 'number'` doesn't distinguish the two types. There is no `String` case, so the default `typedValue.type === 'String'` never matches literals typed `string`. `Date`/`Time` check the shape of the string rather than its type. `testIntegerLiteralIsNotDecimal` (`1.is(Decimal)`) is already `test.skip` in `fhirpath.test.ts`; the decimal-as-Integer and String cases are not. Official tests: `testIntegerLiteralIsNotDecimal`, `testTypeNames41`\u2013`44`, `testResultTypes23`/`24`/`59`\u2013`62`.\n\nSpec, FHIRPath 2.0.0 \u00a76.3.1 `is`: \"this operator returns true if the type of the left operand is the type specified in the second operand, or a subclass thereof. If the input value is not of the type, this operator returns false.\" \u00a74.1.3: \"The Integer type represents whole numbers\"; \u00a74.1.4: \"The Decimal type represents real values\". Same text in 3.0.0 and the 3.1.0 ballot.\n\nPer-test results for Medplum and the other engines: https://github.com/Frostbyrne/fhirpath-conformance (`results/SUMMARY.md`, `results/2026-12-10/details.csv`, run `medplum-r4`).\n\nFound with an independent cross-engine run of the official FHIRPath tests (https://github.com/Frostbyrne/fhirpath-conformance); prepared by an AI system (Claude, Anthropic) and verified by running the snippets above."
+ },
+ {
+  "key": "fhirpathjs",
+  "repo": "HL7/fhirpath.js",
+  "findings": [
+   {
+    "id": "F1-datetime-arith-host-tz",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "r4+r5 testPlus/testPlusDate3,4,5,6,7,8,18,19(partly),20,21,22",
+    "repro": "fhirpath.evaluate({}, \"@1973-12-25T00:00:00.000+10:00 + 1 hour\") gives [\"1973-12-24T15:00:00-00:00\"] under TZ=UTC, [\"1973-12-24T10:00:00-05:00\"] under TZ=America/New_York, [\"1973-12-25T02:00:00+11:00\"] under TZ=Australia/Sydney. The expected value is 1973-12-25T01:00:00.000+10:00. The +10:00 offset and the millisecond precision are both lost. (...).hourOf() gives 15, 10 or 2 depending on the host. (@2024-03-09T12:00:00-05:00 + 1 day) = @2024-03-10T12:00:00-05:00 is true under UTC but false under America/New_York, where the engine adds the day in host local time across the DST change and the result is 23 hours later. @2024-03-09T12:00:00 (no offset) + 1 day gets the host offset attached (-00:00, -04:00, +11:00). Checked on fhirpath 6.0.0, which is both the pinned and the latest npm release; npm src/ is identical to master HEAD (2026-12-07). Cause: FP_TimeBase.plus in src/types.js builds the result with a JS Date and isoDateTime() in the host zone. The project's own tests compare DateTime results via compare()/new Date(), which hides this, so the suite tests are not disabled there.",
+    "spec_quote": "N1 \u00a76.7 Date/Time Arithmetic: \"day: The day, positive or negative, is added to the day component, respecting calendar month and calendar year lengths. hour: The hours, positive or negative, are added to the hour component, with each 24 hour block counting as a calendar day...\"; \u00a76.7.1: \"Returns the value of the given Date, DateTime, or Time, incremented by the time-valued quantity\". The 3.1.0-ballot keeps this and adds \"calculations involving date/times and calendar durations SHALL use calendar semantics as specified in [ISO8601]\".",
+    "clinical_impact": "The same expression (e.g. a medication or appointment time + N days/hours, or an age/deadline check) gives a different instant, hour component and boolean on a server than in a browser, depending on the host time zone and DST.",
+    "existing": "Not reported. Checked all ~100 GitHub issues and PRs (open and closed); #29 and PR #41 are unrelated old fixes. Not in fhirpath.js's disabled-test list because their harness compares instants."
+   },
+   {
+    "id": "F2-decimal-type-lost",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "r4+r5 testResultTypes17 ((1.5 * 2) is Decimal), testResultTypes64 (1.toDecimal() is Decimal)",
+    "repro": "fhirpath.evaluate({}, '(2 / 1) is Decimal') gives [false], and (2 / 1) is Integer gives [true]. (1.5 * 2) is Decimal gives [false]; (2.5 + 0.5) is Decimal gives [false]; 1.toDecimal() is Decimal, '1.0'.toDecimal() is Decimal and true.toDecimal() is Decimal all give [false]; (4/2).type().name gives ['Integer']; (1.5 * 2).convertsToInteger() gives [true]. The results are the same with preciseMath: true and in every time zone. Version 6.0.0 (pinned = latest = master).",
+    "spec_quote": "N1 \u00a76.6.2: \"The result of a division is always Decimal, even if the inputs are both Integer.\" N1 \u00a75.5.6: \"toDecimal() : Decimal \u2014 If the input collection contains a single item, this function will return a single decimal if: the item is an Integer or Decimal ...\"",
+    "clinical_impact": "Type tests and ofType(Decimal) on computed doses or ratios fail when the value happens to be whole. A Decimal computed result is reported as convertible to Integer.",
+    "existing": "Not found in issues or PRs. These tests come after the Sept 2026 dataset that fhirpath.js vendors, so they are not on its disabled list."
+   },
+   {
+    "id": "F3-system-quantity-unit-quoted",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "r4+r5 testSystemQuantity2,5,7,10,11,12",
+    "repro": "(3 'mg').unit gives [\"'mg'\"] (4 characters), so (3 'mg').unit = 'mg' gives [false]. '3 \\'mg\\''.toQuantity().unit gives [\"'mg'\"]. (Observation.value + 1 'kg').unit gives [\"'[lb_av]'\"], while Observation.value.code gives '[lb_av]'. Version 6.0.0.",
+    "spec_quote": "N1 \u00a74.1.8 Quantity: \"the value component is defined as a Decimal, and the unit element is represented as a String that is required to be either a valid [UCUM] unit or one of the calendar duration keywords\"; the single quotes are literal syntax: \"followed by a (single-quoted) string representing a valid [UCUM] unit\".",
+    "clinical_impact": "Unit checks on computed quantities (for example after converting lbs to kg) silently fail.",
+    "existing": "Not found. Note that the N1 spec does not explicitly define member navigation on System.Quantity, so this is somewhat weaker than F1 and F2."
+   },
+   {
+    "id": "equivalence-order",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "testEquivalent21, testNotEquivalent21, testEquivalent23a/24",
+    "repro": "(1 | 2 | 3) ~ (3 | 2 | 1) gives [false]",
+    "existing": "Already reported as open issue #193; also disabled in fhirpath.js's own R5 test run."
+   },
+   {
+    "id": "tz-vs-no-tz-equality",
+    "verdict": "KNOWN_SKIPPED",
+    "in_stable_subset": true,
+    "test_ids": "testEquality23, testNEquality17",
+    "repro": "@2012-04-15T15:00:00Z = @2012-04-15T10:00:00 gives [false]; the suite expects empty.",
+    "existing": "Disabled in fhirpath.js's own tests. Whether this should be empty is also arguable from the spec (SPEC_AMBIGUITY)."
+   },
+   {
+    "id": "boundary-sign-and-precision",
+    "verdict": "KNOWN_SKIPPED",
+    "in_stable_subset": true,
+    "test_ids": "LowBoundaryDecimal15, HighBoundaryDecimal15/16, *DateTimeMillisecond1/3, *Quantity, HighBoundaryDecimalCarry1-3",
+    "repro": "9.95.highBoundary(1) gives 10, not 10.0. The engine returns JS numbers and drops trailing zeros, so this is precision-only. (-0.0034)/0.0034 at precision 1 give \u00b10.1, not \u00b10.0.",
+    "existing": "The sign and quantity cases are disabled in fhirpath.js's test list. The carry cases are precision-only (no trailing zeros on JS numbers). The 0.0 vs 0.1 expectation is debatable (SPEC_AMBIGUITY)."
+   },
+   {
+    "id": "ofType-String-on-FHIR-string",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": false,
+    "test_ids": "testTypeNames11/12/25/84, testFHIRPathAsFunction11/16",
+    "repro": "Patient.name.given.ofType(System.String).count() gives 5; the suite expects 0.",
+    "existing": "Contested whether FHIR.string should match System.String; fhirpath.js marks the gender.as(string) case as 'Contested'."
+   },
+   {
+    "id": "precision-fn",
+    "verdict": "NOT_IMPLEMENTED",
+    "in_stable_subset": true,
+    "test_ids": "Precision*",
+    "repro": "precision() raises 'Not implemented: precision'",
+    "existing": "Disabled in fhirpath.js's own tests."
+   },
+   {
+    "id": "large-exponent-json",
+    "verdict": "HARNESS_ARTIFACT",
+    "in_stable_subset": false,
+    "test_ids": "LowBoundaryDecimalExponent*, HighBoundaryDecimalExponent*, testLargeExponents*",
+    "repro": "The input decimals go through JSON.parse (as documented in COMPARE.md), so exponent and precision information is lost before the engine sees it.",
+    "existing": "n/a"
+   }
+  ],
+  "ai_policy": "HL7/fhirpath.js has no CONTRIBUTING file, no issue or PR templates and no stated AI-contribution policy (the GitHub community profile is all null apart from the license and README). README \"Credits\": \"Current maintenance and additional development is being performed by NLM, but we welcome contributions from others. (For anything substantial, we recommend raising an issue first to coordinate with us.)\" The repo ships an AGENTS.md for coding agents but does not restrict AI-prepared issues. Recent issues from outside bug-hunters (#191, #193) were welcomed and merged or discussed by the maintainers. AI involvement is disclosed in the issue footer.",
+  "action": "new_issue",
+  "issue_title": "DateTime + duration is computed in the host time zone (offset, precision and even the instant change with TZ); Decimal results are typed Integer; System.Quantity .unit keeps its quotes",
+  "issue_body": "Three spec deviations seen in fhirpath 6.0.0, which is the current npm release and matches `master` at the 6.0.0 merge. They come from the public API only (`fhirpath.evaluate({}, expr)`, no model needed). Results are the same with `preciseMath: true`. Node v22.\n\n## 1. `DateTime + duration` depends on the host time zone\n\n```js\n// run with TZ=UTC, TZ=America/New_York, TZ=Australia/Sydney\nconst fhirpath = require('fhirpath');\nfor (const e of [\n  \"@1973-12-25T00:00:00.000+10:00 + 1 hour\",\n  \"(@1973-12-25T00:00:00.000+10:00 + 1 hour).hourOf()\",\n  \"(@2024-03-09T12:00:00-05:00 + 1 day) = @2024-03-10T12:00:00-05:00\",\n  \"@2024-03-09T12:00:00 + 1 day\",\n]) console.log(e, '=>', JSON.stringify(fhirpath.evaluate({}, e)));\n```\n\n| expression | expected | TZ=UTC | TZ=America/New_York | TZ=Australia/Sydney |\n|---|---|---|---|---|\n| `@1973-12-25T00:00:00.000+10:00 + 1 hour` | `1973-12-25T01:00:00.000+10:00` | `1973-12-24T15:00:00-00:00` | `1973-12-24T10:00:00-05:00` | `1973-12-25T02:00:00+11:00` |\n| `(\u2026same\u2026).hourOf()` | `1` | `15` | `10` | `2` |\n| `(@2024-03-09T12:00:00-05:00 + 1 day) = @2024-03-10T12:00:00-05:00` | `true` | `true` | **`false`** (result is `2024-03-10T12:00:00-04:00`, 23 h later) | `true` |\n| `@2024-03-09T12:00:00 + 1 day` (no offset) | `2024-03-10T12:00:00` | `\u2026-00:00` | `\u2026-04:00` | `\u2026+11:00` |\n\nSo the result's offset becomes the host's offset, millisecond precision is dropped (`.000` disappears), a value with no offset gets one, and near a DST change the instant itself moves. The same expression therefore gives different answers in a browser and on a server. `FP_TimeBase.plus` (src/types.js) adds the quantity to a JS `Date` and formats the result with `isoDateTime()` in local time. The repo's own YAML tests compare DateTime results with `compare()`/`new Date()`, which hides the offset and precision part. That is why `testPlusDate3`\u2013`8` and `18`\u2013`22` from the official suite are not in the disabled list, although they fail on the exact value.\n\nSpec (FHIRPath N1, \u00a76.7 Date/Time Arithmetic): \"day: The day, positive or negative, is added to the day component, respecting calendar month and calendar year lengths. hour: The hours, positive or negative, are added to the hour component, with each 24 hour block counting as a calendar day \u2026\" and \u00a76.7.1: \"Returns the value of the given Date, DateTime, or Time, incremented by the time-valued quantity\". The 3.1.0 ballot adds: \"calculations involving date/times and calendar durations SHALL use calendar semantics as specified in [ISO8601]\".\n\n## 2. Decimal results are typed as Integer when they are whole numbers\n\n```js\n\"(2 / 1) is Decimal\"           // [false]; (2 / 1) is Integer -> [true]\n\"(1.5 * 2) is Decimal\"         // [false]\n\"(2.5 + 0.5) is Decimal\"       // [false]\n\"1.toDecimal() is Decimal\"     // [false]; also '1.0'.toDecimal(), true.toDecimal()\n\"(1.5 * 2).convertsToInteger()\"// [true]\n```\nExpected: `true`, `true`, `true`, `true`, `false`.\n\nSpec (N1 \u00a76.6.2): \"The result of a division is always Decimal, even if the inputs are both Integer.\" N1 \u00a75.5.6: \"toDecimal() : Decimal \u2014 \u2026 this function will return a single decimal if: the item is an Integer or Decimal \u2026\".\n\n## 3. `.unit` of a System.Quantity includes the literal quotes\n\n```js\n\"(3 'mg').unit\"                 // [\"'mg'\"]  (expected \"mg\")\n\"(3 'mg').unit = 'mg'\"          // [false]   (expected true)\n\"'3 \\\\'mg\\\\''.toQuantity().unit\" // [\"'mg'\"]\n```\nWith an R4 Observation whose `valueQuantity.code` is `[lb_av]`, `(Observation.value + 1 'kg').unit` gives `\"'[lb_av]'\"`.\n\nSpec (N1 \u00a74.1.8): \"the value component is defined as a Decimal, and the unit element is represented as a String that is required to be either a valid [UCUM] unit or one of the calendar duration keywords\". The quotes are part of the literal syntax (\"followed by a (single-quoted) string\").\n\nOfficial-suite tests affected: `testPlusDate3`\u2013`8`, `18`\u2013`22` (R4 and R5; in the suite before Sept 2026), `testResultTypes17`, `testResultTypes64`, and `testSystemQuantity2`, `5`, `7`, `10`, `11`, `12`. I didn't find any existing issues for these. The `~` ordering issue is already #193 and is not repeated here.\n\nFound with an independent cross-engine run of the official FHIRPath tests (https://github.com/Frostbyrne/fhirpath-conformance); prepared by an AI system (Claude, Anthropic) and verified by running the snippets above."
+ },
+ {
+  "key": "fhirpathpy",
+  "repo": "beda-software/fhirpath-py",
+  "findings": [
+   {
+    "id": "F1-datetime-calendar-arith-server-local",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "testPlusDate3,4,5,6,7,8,18,19,20,21,22 (r4/r5; testPlusDate3 is in stable-r4.txt)",
+    "repro": "fhirpathpy 3.0.2 (pinned = latest PyPI = main bb18247), Python 3.14, standalone evaluate({}, expr). TZ=UTC: '@2024-03-01T05:00:00+10:00 + 1 month' -> ['2024-03-29T19:00:00Z'] (= 2024-03-30T05:00+10:00, two days early); '(@2024-03-01T05:00:00+10:00 + 1 month) = @2024-04-01T05:00:00+10:00' -> [False] on TZ=UTC and America/New_York, [True] on Australia/Sydney. TZ=America/New_York: '@2024-03-09T12:00:00-06:00 + 1 day' -> ['2024-03-10T13:00:00-04:00'] (17:00Z, expected 18:00Z); '@2024-01-01T10:00+10:00 + 1 hour' -> ['2023-12-31T19:00-06:00'] on Chicago. Cause: nodes.py FP_DateTime.plus converts to server local time for year/month/week/day ('as in fhirpath.js') and build_in_local_timezone rewrites the offset. Harness ran TZ=UTC, so the matrix only shows the offset change; the wrong instants are extra.",
+    "spec_quote": "N1 6.7: 'month: The month, positive or negative is divided by 12, and the integer portion of the result is added to the year component. The remaining portion of months is added to the month component.' 'day: The day ... is added to the day component, respecting calendar month and calendar year lengths.' 6.7.1: 'Returns the value of the given Date, DateTime, or Time, incremented by the time-valued quantity'. The 'implementation decision' on timezone offsets in 6.1.1 is about comparison, not arithmetic.",
+    "clinical_impact": "Follow-up/due dates (+1 month, +1 day) are off by days or an hour depending on the server's TZ setting; the date part of the result (toString/substring) changes with the host.",
+    "existing": "Intentional per merged PR #102 ('Arithmetic results are shown at the server's offset instead of the input's'; 'Day, week, month and year steps keep the local wall-clock time across a DST change'). The wrong-instant consequences are not discussed in PR #94/#102/#107 or any issue. testPlusDate3-8 are missing from the engine's own fhir-r4.yaml."
+   },
+   {
+    "id": "F2-is-as-precedence",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "testPrecedence3 (stable), testPrecedence4",
+    "repro": "'1 > 2 is Boolean' -> [True] (expected an error: 1 > (2 is Boolean)); '(1 | 1 is Integer).count()' -> [1] (expected 2); realistic: Observation with effectiveDateTime 2024-05-01: '@2025-01-01 > Observation.effective as dateTime' -> [] while '@2025-01-01 > (Observation.effective as dateTime)' -> [True]. Cause: fhirpathpy/parser/FHIRPath.g4 lists typeExpression (is/as) after unionExpression and inequalityExpression (the pre-N1 order).",
+    "spec_quote": "N1 6.8 Operator precedence: '#05: +, -, & #06: is, as #07: | #08: >, <, >=, <= #09: =, ~, !=, !~' (the same in 3.0.0).",
+    "clinical_impact": "Comparisons written with a type cast on the right operand, such as 'threshold > X as dateTime', silently return empty instead of true/false, so the constraint or rule never fires.",
+    "existing": "None. Issue #13 (grammar upgrade to 2.0.0, closed 2021) did not change this order. The engine's own yaml expects the old result (true) for testPrecedence3/4."
+   },
+   {
+    "id": "F3-boolean-toString-python-case",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "testBooleanLiteralToString",
+    "repro": "'true.toString()' -> ['True']; 'Patient.active.toString()' -> ['True']; \"true.toString() = 'true'\" -> [False]; \"'flag=' & true.toString()\" -> ['flag=True']. Cause: misc.to_string returns str(value) on a Python bool. The engine's own test is enabled but passes only because tests/conftest.py compare() does str(evaluate({}, 'true')[0]) == str(result), i.e. 'True' == 'True'.",
+    "spec_quote": "N1 5.5.8 toString(): 'the item is a Boolean, where true results in 'true' and false in 'false''; Representation table: 'Boolean true or false'.",
+    "clinical_impact": "String comparisons or concatenation that use boolean flags (active, deceased) give wrong results.",
+    "existing": "None found; not on the disable list; masked by the test comparator."
+   },
+   {
+    "id": "F4-empty-string-startsWith",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "testStartsWith10",
+    "repro": "\"''.startsWith('')\" -> [False]; \"''.endsWith('')\" -> [False]; \"''.contains('')\" -> [True]. Cause: strings.py starts_with/ends_with use 'if not string ... return False', which also catches the empty string.",
+    "spec_quote": "N1 5.6.3 startsWith: 'If prefix is the empty string (''), the result is true.' (endsWith: 'If suffix is the empty string (''), the result is true.')",
+    "clinical_impact": "Low; string edge case.",
+    "existing": "None found."
+   },
+   {
+    "id": "F5-huge-exponent-equivalence-memory",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "testLargeExponentDecEquivalent",
+    "repro": "Resource read with json.load(parse_float=Decimal), model r4: 'Parameters.parameter[2].value ~ 1' with valueDecimal 1e999999999 -> MemoryError after 0.6 s under a 1.5 GB ulimit; '= 1' -> [False] and '> 1' -> [True] instantly. Cause: equality.decimal_places formats f\"{d:.{abs(exponent)}f}\", a string of about 10^9 characters.",
+    "spec_quote": "N1 6.1.2 Equivalence: 'Decimal: values must be equal, comparison is done on values rounded to the precision of the least precise operand.' Expected false.",
+    "clinical_impact": "Robustness: one decimal in an input resource can exhaust process memory.",
+    "existing": "Not reported. This test is in the public official suite."
+   },
+   {
+    "id": "X-quantity-compare",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "testQuantity7, testQuantity8, testLessThan22, testLessOrEqual22, testGreaterThan22, testGreatorOrEqual22",
+    "repro": "'6 days < 1 week' -> TypeError FP_Type.compare(); Observation.value < 200 '[lb_av]' -> type-mismatch exception",
+    "existing": "#122 (ours) point 5; these tests are also on the engine's disable list."
+   },
+   {
+    "id": "X-known-skipped",
+    "verdict": "KNOWN_SKIPPED",
+    "in_stable_subset": true,
+    "test_ids": "testDecimalLiteralIsDecimal (1.0.is(Decimal) -> false), testDecimalLiteralToString/testToString4 (1.0.toString() -> '1'), testSingle2, testRound1, testAbs3, testQuantity9-11, testLiteralDateTimeYear/Month/Day, testLiteralTimeUTC/TimezoneOffset, testEquality23, testNEquality17, testVariables*, escape/unescape",
+    "repro": "Reproduced: 1.0.is(Decimal) -> [False]; 1.round() -> 'round wrong arity'; Patient.name.single() on 2 names -> no error",
+    "existing": "In the engine's disable list (48 entries in tests/cases/fhir-r4.yaml)."
+   },
+   {
+    "id": "X-spec-ambiguity",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": true,
+    "test_ids": "testDateNotEqualTimezoneOffsetBefore/After/UTC, testMinus5, testIif10, from-zulip-1, testFHIRPathAsFunction11/16",
+    "repro": "Patient.birthDate != @1974-12-25T12:34:00Z -> [True] (the offset-less form gives []); @1974-12-25 - 1 'month' -> error ('month' is not a UCUM unit)",
+    "spec_quote": "N1 6.1.1: 'whether or not to provide a default timezone offset is a policy decision ... The timezone offset to use is an implementation decision.'",
+    "existing": "The engine's yaml expects true for testDateNotEqual* (older suite)."
+   },
+   {
+    "id": "X-not-implemented",
+    "verdict": "NOT_IMPLEMENTED",
+    "in_stable_subset": true,
+    "test_ids": "sort, lowBoundary, highBoundary, precision, comparable, matchesFull, escape/unescape groups",
+    "repro": "'Not implemented: <fn>' exceptions",
+    "existing": "These are 3.0/STU functions that the engine does not implement."
+   }
+  ],
+  "ai_policy": "beda-software/fhirpath-py has no stated policy on AI contributions. There is no CONTRIBUTING file, no issue or PR templates (.github contains only workflows/build.yaml and publish.yaml), and nothing about AI/LLM in README.md or CHANGELOG.md (checked at main bb18247, 2026-12-04). Recent issues from AI-assisted bug-hunters (#122 and others) were accepted, and several were fixed. Following the project memory rule, the AI disclosure is included in the issue text anyway.",
+  "action": "new_issue",
+  "issue_title": "DateTime + calendar duration depends on the server timezone; is/as precedence; true.toString() gives 'True'; ''.startsWith('') is false",
+  "issue_body": "Version: fhirpathpy 3.0.2 (latest on PyPI; `main` at bb18247 has the same code), Python 3.14. Each snippet uses only `fhirpathpy.evaluate`.\n\n### 1. DateTime + year/month/week/day is computed in the server's local timezone, so the result instant depends on `TZ`\n\n```python\nfrom fhirpathpy import evaluate\nfor e in [\n    \"@2024-03-01T05:00:00+10:00 + 1 month\",\n    \"(@2024-03-01T05:00:00+10:00 + 1 month) = @2024-04-01T05:00:00+10:00\",\n    \"@2024-03-09T12:00:00-06:00 + 1 day\",\n    \"@1973-12-25T00:00:00.000+10:00 + 7 days\",\n]:\n    print(e, \"->\", evaluate({}, e))\n```\nRun with `TZ=UTC`, `TZ=America/New_York` and `TZ=Australia/Sydney`:\n\n| Expression | TZ=UTC | TZ=America/New_York | TZ=Australia/Sydney | Expected (any TZ) |\n|---|---|---|---|---|\n| `@2024-03-01T05:00:00+10:00 + 1 month` | `2024-03-29T19:00:00Z` (= 03-30 05:00+10:00) | `2024-03-29T14:00:00-04:00` | `2024-04-01T06:00:00+11:00` | `2024-04-01T05:00:00+10:00` |\n| `\u2026 + 1 month = @2024-04-01T05:00:00+10:00` | `false` | `false` | `true` | `true` |\n| `@2024-03-09T12:00:00-06:00 + 1 day` | `2024-03-10T18:00:00Z` | `2024-03-10T13:00:00-04:00` (one hour early) | `2024-03-11T05:00:00+11:00` | `2024-03-10T12:00:00-06:00` |\n| `@1973-12-25T00:00:00.000+10:00 + 7 days` (official testPlusDate3) | `1973-12-31T14:00:00.000Z` | `1973-12-31T09:00:00.000-05:00` | \u2026 | `1974-01-01T00:00:00.000+10:00` |\n\n`FP_DateTime.plus` in `engine/nodes.py` converts a value that has an offset to server local time before it applies calendar units, then rebuilds the result at the server offset (`build_in_local_timezone`). PR #102 describes this as intended, to match fhirpath.js. In practice, the month is added to the month component of a different wall-clock date. That changes the instant by up to two days for month and year steps and by one hour across a server-side DST change. The calendar date of the result also changes with the host.\n\nSpec (N1 \u00a76.7, unchanged in 3.0.0): \"**month** The month, positive or negative is divided by 12, and the integer portion of the result is added to the year component. The remaining portion of months is added to the month component.\" \"**day** The day, positive or negative, is added to the day component, respecting calendar month and calendar year lengths.\" \u00a76.7.1: \"Returns the value of the given Date, DateTime, or Time, incremented by the time-valued quantity\". The \"implementation decision\" about timezone offsets in \u00a76.1.1 covers comparison, not arithmetic. The official tests testPlusDate3\u20138 and 18\u201322 expect the input offset to be kept.\n\nWhy it matters: due dates such as `authoredOn + 1 month` or `onset + 1 day` give different answers on servers with different `TZ` settings.\n\n### 2. `is` / `as` bind more loosely than `|` and `<`/`>`\n\n```python\nobs = {\"resourceType\": \"Observation\", \"status\": \"final\", \"code\": {\"text\": \"x\"},\n       \"effectiveDateTime\": \"2024-05-01\"}\nfrom fhirpathpy.models import models\nfor e in [\"@2025-01-01 > Observation.effective as dateTime\",\n          \"@2025-01-01 > (Observation.effective as dateTime)\",\n          \"1 > 2 is Boolean\",\n          \"(1 | 1 is Integer).count()\"]:\n    try: print(e, \"->\", evaluate(obs, e, {}, models[\"r4\"]))\n    except Exception as ex: print(e, \"->\", type(ex).__name__)\n```\n| Expression | Actual | Expected |\n|---|---|---|\n| `@2025-01-01 > Observation.effective as dateTime` | `[]` | `[true]` |\n| `@2025-01-01 > (Observation.effective as dateTime)` | `[true]` | `[true]` |\n| `1 > 2 is Boolean` (testPrecedence3) | `[true]` | error (`1 > (2 is Boolean)`) |\n| `(1 \\| 1 is Integer).count()` (testPrecedence4) | `1` | `2` |\n\n`fhirpathpy/parser/FHIRPath.g4` lists `#typeExpression` after `#unionExpression` and `#inequalityExpression`. Spec N1 \u00a76.8: \"#05: +, -, & #06: is, as #07: | #08: >, <, >=, <= #09: =, ~, !=, !~\". In practice, a rule that compares a threshold with a cast operand returns empty instead of true or false.\n\n### 3. `toString()` on a Boolean returns Python's `'True'` / `'False'`\n\n| Expression | Actual | Expected |\n|---|---|---|\n| `true.toString()` | `['True']` | `['true']` |\n| `Patient.active.toString()` (active = true) | `['True']` | `['true']` |\n| `true.toString() = 'true'` | `[false]` | `[true]` |\n| `'flag=' & true.toString()` | `['flag=True']` | `['flag=true']` |\n\n`invocations/misc.py` `to_string` returns `str(value)`. The repo's own `testBooleanLiteralToString` passes only because `tests/conftest.py` `compare()` evaluates the expected `'true'` to `True` and then compares `str()` of both sides. Spec N1 \u00a75.5.8: \"the item is a Boolean, where true results in 'true' and false in 'false'\".\n\n### 4. `''.startsWith('')` and `''.endsWith('')` return false\n\n`''.startsWith('')` \u2192 `[false]` and `''.endsWith('')` \u2192 `[false]`; `''.contains('')` \u2192 `[true]`. In `invocations/strings.py`, `if not string ... return False` also catches the empty string. Spec N1 \u00a75.6.3: \"If prefix is the empty string (''), the result is true.\" (\u00a75.6.4 says the same for `endsWith`.) This is official test testStartsWith10.\n\n### 5. `~` on a decimal with a large exponent exhausts memory\n\nRead the official `parameters-example-large-exponents.json` with `json.load(f, parse_float=Decimal)` and evaluate it with `models[\"r4\"]`. `Parameters.parameter[2].value ~ 1` (valueDecimal `1e999999999`) raises `MemoryError` under a 1.5 GB limit. `= 1` and `> 1` return at once. `equality.decimal_places` formats `f\"{d:.{abs(exponent)}f}\"`, which builds a string of about 10^9 characters. The expected result is `false` (testLargeExponentDecEquivalent).\n\nThis is separate from #122, which covers Quantity unit conversion and Quantity `<`/`>`. Tests already on the repo's `disable: true` list are not included here.\n\nThese come from a cross-engine matrix in which the stable subset is the tests that the HL7 Java reference engine and at least one other engine both pass. testPlusDate3, testPrecedence3, testBooleanLiteralToString and testStartsWith10 are in that subset.\n\nFound with an independent cross-engine run of the official FHIRPath tests (https://github.com/Frostbyrne/fhirpath-conformance); prepared by an AI system (Claude, Anthropic) and verified by running the snippets above."
+ },
+ {
+  "key": "firely",
+  "repo": "FirelyTeam/firely-net-sdk",
+  "findings": [
+   {
+    "id": "F1-quantity-plus-minus",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "r4+r5 testQuantityArithmetic1-31,33-52,87-96; testSystemQuantity4-9,12,14-18; testResultTypes54/55 (via the same path)",
+    "repro": "Hl7.Fhir.R4 and Hl7.Fhir.R5 6.10.0 (pinned = latest NuGet; develop @6c25ee6 has the same SymbolTableInit.cs), new Patient().Select(\"1 'mg' + 2 'mg'\") -> InvalidOperationException: Invocation of operator '+' failed: Unable to cast object of type 'Hl7.Fhir.ElementModel.Types.Quantity' to type 'Hl7.Fhir.ElementModel.Types.DateTime'. The same for 5 'mg' - 2 'mg', 1 day + 2 days, and 3 'm' + 3 'cm'. Cause: in SymbolTableInit.cs the (P.Quantity, P.Quantity) overloads of binary.+ and binary.- are commented out (lines 100/107). They were active through v5.12.0 and have been commented out since v6.0.0, so this is a regression. Overload resolution then falls back to (P.DateTime, P.Quantity), which explains the misleading cast error.",
+    "spec_quote": "FHIRPath N1 2.0.0 \u00a76.6.3: \"+ (addition) For Integer, Decimal, and quantity, adds the operands. ... When adding quantities, the dimensions of each quantity must be the same, but not necessarily the unit. 3 'm' + 3 'cm' // 303 'cm'\"; \u00a76.6.4: \"Subtracts the right operand from the left operand (supported for Integer, Decimal, and Quantity).\" The 3.0.0 text is identical, and the 3.1.0 CI build adds \"The resulting datatype is the same as the input datatype\".",
+    "clinical_impact": "Same-unit dose and volume sums (1 'mg' + 2 'mg') and duration sums throw instead of evaluating, so any invariant or CDS expression that adds quantities fails at run time.",
+    "existing": "Not filed. Related, but not duplicates: #3727/#3728 (only * and /), #3755 (Date + FHIR Quantity element, the same overload-fallback mechanism with a different operand type), #3726/#3731 (UCUM conversion in comparisons). #1442 and PR #2595 (2023) added Quantity arithmetic, which was later lost in 6.0. Not in IGNORE_TESTCASES; these tests are newer than the SDK's copy of the suite."
+   },
+   {
+    "id": "F2-time-plus-duration",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "r5 testPlusTime1, testPlusTime2, testPlusTime3, testMinus8 (all in the stable subset); r5 testResultTypes53",
+    "repro": "6.10.0, R4 and R5: Select(\"@T01:00:00 + 2 hours\") -> InvalidOperationException: Invocation of operator '+' failed: Unable to cast object of type 'Hl7.Fhir.ElementModel.Types.Time' to type 'Hl7.Fhir.ElementModel.Types.DateTime'. The same for @T23:00:00 + 2 hours, @T01:00:00 - 2 hours, @T10:00 + 30 minutes, and @T10:00:00 + 1 's'. binary.+ and binary.- have no (P.Time, P.Quantity) overload (only DateTime and Date). This is not a harness artifact: there are no context variables, no model loading, and the result does not depend on the timezone.",
+    "spec_quote": "N1 2.0.0 \u00a76.7: \"Date and time arithmetic operators are used to add time-valued quantities to date/time values. The left operand must be a Date, DateTime, or Time value, and the right operand must be a Quantity with a time-valued unit\"; \u00a76.7.1: \"For Time values, the quantity unit must be one of: hours, minutes, seconds, or milliseconds (or an equivalent unit)\". The 3.1.0 CI build gives the example \"@T23:30:00 + 1 hour // @T00:30:00 ; overflow midnight\".",
+    "clinical_impact": "Times of day such as dosing schedules (Timing.repeat.timeOfDay) cannot be shifted by a duration; the evaluation throws.",
+    "existing": "Not filed (checked all 1645 issues and 1914 PRs by title, plus the bodies of every issue and PR since September 2026). #3693, #3712, #3723, #3759, #3764 and #3765 cover DateTime and Date arithmetic only. Not in IGNORE_TESTCASES."
+   },
+   {
+    "id": "F3-toDate-keeps-offset",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "r4+r5 testDateTimeLiteralToDate, testDateTimeToDate",
+    "repro": "6.10.0, R4 and R5: Select(\"@2024-01-15T23:30:00-05:00.toDate()\") -> System.Date '2024-01-15-05:00' (with Z the result is '2024-01-15+00:00'). '@2024-01-15T23:30:00-05:00.toDate() = @2024-01-15' returns {} and '~' returns false. Cause: DateTime.TruncateToDate() passes HasOffset to Date.FromDateTimeOffset. The input has no offset problem of its own: without an offset the result is a plain '2024-01-15'.",
+    "spec_quote": "3.1.0 CI build toDate(): \"the item is a DateTime, in which case the year, month, and day components are extracted directly without timezone conversion/normalization ... @2024-01-15T23:30:00-05:00.toDate() // returns @2024-01-15\". N1 2.0.0 \u00a74.1.5: a Date literal \"uses the format YYYY-MM-DD\", so a Date has no timezone component.",
+    "clinical_impact": "Converting a timezone-bearing dateTime to a date (for example the patient-birthTime extension, or effectiveDateTime) gives a value that never equals a plain date, so date-of-birth and date-match checks silently return empty or false.",
+    "existing": "Not filed. #3636/#3637 (conversion functions on complex types) are unrelated. Not in IGNORE_TESTCASES."
+   },
+   {
+    "id": "div-decimal-type",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": false,
+    "test_ids": "testResultTypes19",
+    "repro": "'5.5 div 2' gives 2 as System.Long; '(5.5 div 2) is Integer' and 'is Decimal' are both false.",
+    "spec_quote": "3.1.0 CI: div \"The resulting datatype is the same as the input datatype ... 5.5 div 0.7 // 7 (decimal)\". The test expects Integer, the CI spec says Decimal, and the engine returns Long, which neither allows.",
+    "existing": "Not filed. Not included in the issue because the test and the spec disagree."
+   },
+   {
+    "id": "system-quantity-is-Quantity",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": false,
+    "test_ids": "testTypeNames63/65/68",
+    "repro": "'(4 'mg') is Quantity' returns true; the test expects false because the unqualified name resolves to FHIR.Quantity.",
+    "spec_quote": "Name resolution of an unqualified type in a FHIR context; related to #3702 and #3736.",
+    "existing": "Related to #3736 and #3702 (type hierarchy)."
+   },
+   {
+    "id": "complex-equality-extensions",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": false,
+    "test_ids": "testComplexEquality19-21",
+    "repro": "Patient.name[1] = Patient.name[8] returns true; name[8] has an extension on family. The engine ignores primitive and element extensions in complex equality.",
+    "spec_quote": "N1 \u00a76.1.1: complex types are equal when \"all child properties are equal\". Whether extensions count as children is not stated.",
+    "existing": "Not filed. Excluded as a design question."
+   },
+   {
+    "id": "overflow",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": false,
+    "test_ids": "testResultTypes81, testDiv17",
+    "repro": "(2147483647 + 1) is Integer -> true; (-2147483647 - 1) div -1 throws",
+    "existing": "#3785 and PR #3790"
+   },
+   {
+    "id": "in-contains-empty",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "r5 testInEmptyValue, testInEmptyBoth, testContainsCollectionEmpty4",
+    "repro": "{} in (1|2|3) -> false (expected {})",
+    "existing": "#3741"
+   },
+   {
+    "id": "quantity-vs-number-equality",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": false,
+    "test_ids": "testQuantityArithmetic54-56",
+    "repro": "1 'mg' = 1 -> {} (the test expects false)",
+    "existing": "Overlaps #3692 / PR #3714 (unit vs no unit)"
+   },
+   {
+    "id": "primitives-without-value",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "r5 testNoValueExists, testValueLength, testNoValueInvariant*",
+    "repro": "Patient.name.given.first().exists() -> false for a given name that has only an extension (from the matrix; not re-run standalone)",
+    "existing": "Likely #3742 and #3662 (value-less primitives, null list entries). Not re-verified."
+   },
+   {
+    "id": "system-quantity-members",
+    "verdict": "NOT_IMPLEMENTED",
+    "in_stable_subset": false,
+    "test_ids": "testSystemQuantity1-3,10,11,19-22",
+    "repro": "(3 'mg').value returns the Quantity itself; .unit returns {}",
+    "existing": "Member access on System.Quantity comes from 3.1.0 CI; no issue found"
+   },
+   {
+    "id": "ignored-by-design",
+    "verdict": "KNOWN_SKIPPED",
+    "in_stable_subset": true,
+    "test_ids": "All other stable failures: testPlusDate3-8/18-22, Low/HighBoundary*, testQuantity1-11, testType*, Precision*, matchesFull, testPrecedence1-4, testSort8/10, testRepeat5, semantic-error tests, etc.",
+    "repro": "Every one is listed in IGNORE_TESTCASES in FhirPathEvaluatorTestFromSpec.cs at v6.10.0 (185 names), and most have issues #3690-#3787",
+    "existing": "IGNORE_TESTCASES plus Alexander Zautke's issues"
+   }
+  ],
+  "ai_policy": "The firely-net-sdk repo (develop branch) has no written AI-contribution policy. There is no CONTRIBUTING.md; the README only says \"We are welcoming contributions! ... Please submit PRs with changes against the `develop` branch.\" The repo has a claude.md file whose only rule is about generated code (\"Generated code must not be edited by hand ... All changes to generated classes must be made in the generator and then regenerated.\"), and a .github/ai-review tooling folder. The maintainers themselves file issues and PRs written with Claude Code (for example #3727, #3741 and #3755 end with \"_Generated by Claude Code_\"). AI-assisted issues are therefore accepted in practice. Disclosing it, as the closing line does, fits the repo's own practice. The bug report template asks for: describe the bug, to reproduce, expected behavior, and the FHIR and SDK version.",
+  "action": "new_issue",
+  "issue_title": "FHIRPath: Quantity +/- and Time +/- duration throw \"Unable to cast ... to DateTime\"; DateTime.toDate() keeps the timezone offset",
+  "issue_body": "**Describe the bug**\n\nThree FHIRPath problems in 6.10.0 (Hl7.Fhir.R4 and Hl7.Fhir.R5, also unchanged on `develop` at 6c25ee6). None of them is in `IGNORE_TESTCASES` or in an existing issue I could find. The conformance tests that cover them were added to fhir-test-cases after the SDK's copy of the suite was taken.\n\n**To Reproduce**\n\n```csharp\nusing Hl7.Fhir.Model;\nusing Hl7.Fhir.FhirPath;\n\nvar p = new Patient();\nforeach (var e in new[] {\n    \"1 'mg' + 2 'mg'\",                                    // 1\n    \"5 'mg' - 2 'mg'\",                                    // 1\n    \"3 'm' + 3 'cm'\",                                     // 1\n    \"@T01:00:00 + 2 hours\",                               // 2\n    \"@T01:00:00 - 2 hours\",                               // 2\n    \"@2024-01-15T23:30:00-05:00.toDate()\",                // 3\n    \"@2024-01-15T23:30:00-05:00.toDate() = @2024-01-15\",  // 3\n})\n{\n    try { Console.WriteLine($\"{e} => [{string.Join(\", \", p.Select(e))}]\"); }\n    catch (Exception ex) { Console.WriteLine($\"{e} => {ex.Message}\"); }\n}\n```\n\n**1. Adding or subtracting two quantities throws, even when both have the same unit**\n\n| Expression | Expected | Actual |\n|---|---|---|\n| `1 'mg' + 2 'mg'` | `3 'mg'` | `InvalidOperationException: Invocation of operator '+' failed: Unable to cast object of type 'Hl7.Fhir.ElementModel.Types.Quantity' to type 'Hl7.Fhir.ElementModel.Types.DateTime'.` |\n| `5 'mg' - 2 'mg'` | `3 'mg'` | same error for `-` |\n| `1 day + 2 days` | `3 days` | same error |\n| `3 'm' + 3 'cm'` | `303 'cm'` (spec example) | same error |\n\nIn `SymbolTableInit.cs` the `(P.Quantity, P.Quantity)` overloads of `binary.+` and `binary.-` are commented out (lines 100 and 107). They were active up to v5.12.0, after #1442 and #2595, and have been commented out since v6.0.0. Overload resolution then picks `(P.DateTime, P.Quantity)`, which explains the misleading cast message. This looks like the same fallback mechanism as #3755, but for a different pair of operand types. #3727 and #3728 cover only `*` and `/`.\n\nSpec, FHIRPath 2.0.0 (N1) \u00a76.6.3 and \u00a76.6.4 (the 3.0.0 text is the same):\n> **+ (addition)** For Integer, Decimal, and quantity, adds the operands. [...] When adding quantities, the dimensions of each quantity must be the same, but not necessarily the unit. `3 'm' + 3 'cm' // 303 'cm'`\n>\n> **- (subtraction)** Subtracts the right operand from the left operand (supported for Integer, Decimal, and Quantity).\n\nTests: `testQuantityArithmetic1`\u2013`52`, `87`\u2013`96` and `testSystemQuantity4`\u2013`18` (R4 and R5).\n\n**2. Adding a duration to a Time, or subtracting one from it, throws**\n\n| Expression | Expected | Actual |\n|---|---|---|\n| `@T01:00:00 + 2 hours` | `@T03:00:00` | `Invocation of operator '+' failed: Unable to cast object of type 'Hl7.Fhir.ElementModel.Types.Time' to type 'Hl7.Fhir.ElementModel.Types.DateTime'.` |\n| `@T23:00:00 + 2 hours` | `@T01:00:00` | same error |\n| `@T01:00:00 - 2 hours` | `@T23:00:00` | same error for `-` |\n| `@T10:00 + 30 minutes` | `@T10:30` | same error |\n\n`binary.+` and `binary.-` have overloads only for `DateTime` and `Date` on the left, not for `Time`.\n\nSpec, N1 \u00a76.7 and \u00a76.7.1:\n> Date and time arithmetic operators are used to add time-valued quantities to date/time values. The left operand must be a Date, DateTime, or Time value, and the right operand must be a Quantity with a time-valued unit [...]\n> For Time values, the quantity unit must be one of: hours, minutes, seconds, or milliseconds (or an equivalent unit)\n\nThe 3.1.0 CI build adds the example `@T23:30:00 + 1 hour // @T00:30:00 ; overflow midnight`.\n\nTests: R5 `testPlusTime1`, `testPlusTime2`, `testPlusTime3`, `testMinus8` and `testResultTypes53`.\n\n**3. `toDate()` on a DateTime with an offset returns a Date that carries the offset**\n\n| Expression | Expected | Actual |\n|---|---|---|\n| `@2024-01-15T23:30:00-05:00.toDate()` | `@2024-01-15` | `2024-01-15-05:00` (System.Date) |\n| `@2024-01-15T23:30:00Z.toDate()` | `@2024-01-15` | `2024-01-15+00:00` |\n| `@2024-01-15T23:30:00-05:00.toDate() = @2024-01-15` | `true` | `{ }` |\n\n`DateTime.TruncateToDate()` passes `HasOffset` to `Date.FromDateTimeOffset`. As a result, a date taken from a timezone-bearing dateTime (for example the `patient-birthTime` extension) never equals a plain date.\n\nSpec: a FHIRPath Date uses the `YYYY-MM-DD` format (N1 \u00a74.1.5), so it has no timezone component. The 3.1.0 CI build makes this explicit for `toDate()`:\n> the item is a DateTime, in which case the year, month, and day components are extracted directly without timezone conversion/normalization\n> `@2024-01-15T23:30:00-05:00.toDate() // returns @2024-01-15`\n\nTests: `testDateTimeLiteralToDate` and `testDateTimeToDate` (R4 and R5).\n\n**Version used:**\n- FHIR version: R4 and R5\n- Version: 6.10.0 (latest on NuGet); `develop` has the same code\n\n**Additional context**\n\nFound with an independent cross-engine run of the official FHIRPath tests (https://github.com/Frostbyrne/fhirpath-conformance); prepared by an AI system (Claude, Anthropic) and verified by running the snippets above."
+ },
+ {
+  "key": "octofhir",
+  "repo": "octofhir/fhirpath-rs",
+  "findings": [
+   {
+    "id": "F1-quantity-ordering-uses-display-unit",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "r4/r5 testQuantityArithmetic95 (got empty); not covered by any stable test",
+    "repro": "octofhir-fhirpath 0.5.11 (pinned = latest release; main has no evaluator changes since v0.5.11), standalone program using the README API: FhirPathEngine::new(create_function_registry(), EmbeddedSchemaProvider::new(R4|R5)), Collection::from_json_str(resource), engine.evaluate(expr, EvaluationContext::new(...)). Resource Observation.valueQuantity {value:150, unit:'mmHg', system:'http://unitsofmeasure.org', code:'mm[Hg]'}: `Observation.value > 140 'mm[Hg]'` -> [] (expected true); `>=`, `<` also []; `Observation.value = 150 'mm[Hg]'` -> true; `~` -> true; `Observation.value.where($this > 140 'mm[Hg]').exists()` -> false. Same value with unit:'[lb_av]' -> comparisons work; {value:84, unit:'kilograms', code:'kg'} `> 80 'kg'` -> []; {value:39.2, unit:'kg', code:'Cel'} `> 38 'Cel'` -> [], no unit element -> true. Literal-only `185 '[lb_av]' > 80 'kg'` -> true. Source: less_than_operator.rs (and >, <=, >=) passes the Quantity's `unit` field into quantity_utils::compare_quantities, while equality uses the *_with_codes path. Same in R4 and R5.",
+    "spec_quote": "FHIR R4/R5 fhirpath.html 'Use of FHIR Quantity': 'The Mapping from FHIR Quantity to FHIRPath System.Quantity can only be applied if the FHIR Quantity has a UCUM code - i.e. a system of http://unitsofmeasure.org, and a code is present.' FHIRPath N1/3.0.0 Comparison: 'When comparing quantities, the dimensions of each quantity must be the same, but not necessarily the unit.'",
+    "clinical_impact": "High: vital-signs profiles use unit 'mmHg' with code 'mm[Hg]', lbs/[lb_av] etc.; thresholds like systolic > 140 evaluate to empty, so where() filters drop matching observations and invariants silently pass.",
+    "existing": "Not reported. PR #183 (merged) fixed `.code`/`.system` navigation only; no issue/PR on ordering comparisons."
+   },
+   {
+    "id": "F2-binary-operators-use-first-item",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "testResultTypes97 `((1 | 2) + 1) is Integer` (expects execution error), testQuantityArithmetic84 `(1 'mg' | 2 'mg') + 1 'mg'`",
+    "repro": "Same standalone program, R4 and R5: `(1 | 2) + 1` -> 2; `(1 | 2) * 2` -> 2; `('a' | 'b') + 'c'` -> 'ac'; `(@2015-01-01 | @2016-01-01) + 1 year` -> @2016-01-01; `(@2016-01-01 | @2015-01-01) < @2015-06-01` -> false while `(@2015-01-01 | @2016-01-01) < @2015-06-01` -> true; `(3 | 1) > 2` -> true vs `(1 | 3) > 2` -> false; on patient-example `Patient.name.given + 'x'` -> 'Peterx'. By contrast `('a' | 'b') & 'c'` errors. Source: less_than_operator.rs / add_operator.rs: '// For comparison, we compare the first elements' left.first().unwrap().",
+    "spec_quote": "N1 and 3.0.0 Comparison: 'Both arguments must be collections with single values, and the evaluator will throw an error if either collection has more than one item.' Math: 'The math operators require each operand to be a single element.' (3.0.0: 'single item'). Singleton evaluation: '... ELSE The evaluation will end and signal an error to the calling environment'.",
+    "clinical_impact": "Medium-high: a date or quantity comparison on an unexpectedly repeating element answers from whichever item comes first (order-dependent) instead of failing.",
+    "existing": "Not reported. Changelog 0.5.8 'FHIRPath 3.0 singleton evaluation, unary operators' fixed unary operators and conversions only."
+   },
+   {
+    "id": "F3-toDate-toDateTime-toTime-multi-item",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "testCollectionToDate",
+    "repro": "`('2015' | '2016').toDate()` -> [] ; `.toDateTime()` -> [] ; `('10:00' | '11:00').toTime()` -> [] ; whereas `('1' | '2').toInteger()` -> error 'toInteger can only be called on a single item' and toDecimal/toString/toBoolean/convertsToDate also error. Commit fce03e6 (0.5.8, 'conversions refuse several items') did not touch to_date/to_datetime/to_time.",
+    "spec_quote": "N1 toDate(): 'If the input collection contains multiple items, the evaluation of the expression will end and signal an error to the calling environment.' Same sentence in 3.0.0 toDate([format]).",
+    "clinical_impact": "Medium: date conversion of a repeating element silently yields empty rather than flagging the cardinality problem.",
+    "existing": "Not reported; octofhir only fails testCollectionToDate among the engines in the matrix."
+   },
+   {
+    "id": "F4-integer-range",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "testStringLiteralConvertsToIntegerTooSmall",
+    "repro": "`'-9999999999'.convertsToInteger()` -> true (expected false); `'2147483648'.toInteger()` -> 2147483648; literal `2147483648` -> Integer 2147483648; yet `2147483647 + 1` -> [] and `'2147483648'.toInteger() + 0` -> [] (engine enforces 32-bit in arithmetic). `'99999999999999999999'.convertsToInteger()` -> false.",
+    "spec_quote": "N1/3.0.0/3.1.0-ballot: 'The Integer type represents whole numbers in the range -2^31 to 2^31-1.'",
+    "clinical_impact": "Low-medium; inconsistent integer range.",
+    "existing": "Not reported. Six engines in the matrix fail this test, so lower priority."
+   },
+   {
+    "id": "F5-repeat-drops-items",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": false,
+    "test_ids": "testRepeat6",
+    "repro": "`(1 | 2).repeat($this)` -> [] (count 0; expected {1,2}); `(1).repeat($this)` -> []; `(1 | 2).repeat(iif($this < 3, $this + 1, {}))` -> [1,2,3] (3.0.0 algorithm gives {2,3}).",
+    "spec_quote": "3.0.0 repeat(): 'add items to the output collection only if they are not already in the output collection ... This can be evaluated by adding all items in the input collection to an input queue, then for each item in the input queue evaluate the repeat expression. If the result of the repeat expression is not in the output collection, add it to both the output collection and also the input queue.'",
+    "clinical_impact": "Low (tree traversals like Questionnaire.repeat(item) unaffected).",
+    "existing": "Not reported; hapi and medplum also fail."
+   },
+   {
+    "id": "S1-testPlusDate19",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": true,
+    "test_ids": "r4 testPlusDate19",
+    "repro": "`@1973-12-25T00:00:00.000+10:00 + 0.1 's'` -> 1973-12-25T00:00:00.100+10:00. R4 suite expects .000; octofhir's own R5 copy expects .100; 6 engines 'fail'.",
+    "spec_quote": "",
+    "clinical_impact": "negligible",
+    "existing": "Suite-version difference; not an engine bug."
+   },
+   {
+    "id": "S2-semantic-checks",
+    "verdict": "NOT_IMPLEMENTED",
+    "in_stable_subset": true,
+    "test_ids": "testSimpleFail, testSimpleWithWrongContext, testPolymorphismB, testPolymorphismAsB, testDollarOrderNotAllowed, testPlus6, polymorphics testPolymorphicsB, testSubstring10a etc. (R5)",
+    "repro": "engine.evaluate does no strict static checking; `@1974-12-25 + 7` -> []",
+    "spec_quote": "",
+    "clinical_impact": "low",
+    "existing": "Analyzer work tracked in #193."
+   },
+   {
+    "id": "S3-testIif6",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": true,
+    "test_ids": "testIif6",
+    "repro": "`iif('non boolean criteria','a','b')` -> 'a'",
+    "spec_quote": "",
+    "clinical_impact": "low",
+    "existing": "Intentional per 0.5.8 changelog ('iif takes any single item as true'); suite marks it contested."
+   },
+   {
+    "id": "S4-boundary-precision",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": true,
+    "test_ids": "LowBoundaryDecimalDefault/NegDecimalDefault/7/11/15, HighBoundaryDecimalDefault/4/8/12/16",
+    "repro": "digits/sign-of-zero only (1.58650 vs 1.58650000; 0.0 vs -0.0)",
+    "spec_quote": "",
+    "clinical_impact": "negligible",
+    "existing": "Precision-only; PR #178 area."
+   },
+   {
+    "id": "S5-as-multi-item",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": true,
+    "test_ids": "testFHIRPathAsFunction21",
+    "repro": "`Patient.name.as(HumanName).use` -> 3 codes, no error (spec 'as' says error on >1 item; firely/hapi also do not error; common practice treats as() like a filter)",
+    "spec_quote": "N1 6.3.3: 'If there is more than one item in the input collection, the evaluator will throw an error.'",
+    "clinical_impact": "low",
+    "existing": "not filed; left out as contested in practice"
+   },
+   {
+    "id": "S6-ofType-System.String",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": false,
+    "test_ids": "testTypeNames11/12/15/16/19/20/31/50/84",
+    "repro": "`Patient.name.given.ofType(System.String).count()` -> 5 (suite 0)",
+    "spec_quote": "FHIR R4 fhirpath.html: 'Patient.name.given.as(System.string)' listed as valid",
+    "clinical_impact": "low",
+    "existing": "FHIR/System type mapping debate"
+   },
+   {
+    "id": "S7-quantity-plus-number",
+    "verdict": "SPEC_AMBIGUITY",
+    "in_stable_subset": false,
+    "test_ids": "testQuantityArithmetic34-45, 54-56",
+    "repro": "`1 'mg' + 1` -> []",
+    "spec_quote": "",
+    "clinical_impact": "low",
+    "existing": "Newer suite expectation (number-to-unity quantity); 4+ engines fail; not claimed as a bug"
+   },
+   {
+    "id": "S8-1e999999999",
+    "verdict": "HARNESS_ARTIFACT",
+    "in_stable_subset": false,
+    "test_ids": "testLargeExponents (24)",
+    "repro": "Collection::from_json_str rejects the input file: 'FP0051: Invalid JSON input: JSON decimal exceeds supported precision'",
+    "spec_quote": "",
+    "clinical_impact": "none",
+    "existing": "Documented in COMPARE.md as load errors; input-boundary behaviour, discussed in #193 (JSON boundary)"
+   }
+  ],
+  "ai_policy": "octofhir/fhirpath-rs has no AI-contribution policy: CONTRIBUTING.md (518 lines) does not mention AI, LLMs or disclosure. Its only AI reference is a roadmap item, '5. **MCP Integration**: Implement Model Context Protocol server for AI assistants'. The repo itself contains CLAUDE.md, AGENTS.md ('This file contains comprehensive guidance for AI agents when working with the fhirpath-rs codebase') and .claude/agents/. Recently merged fix PRs such as #183 link claude.ai/code sessions. The bug_report.yml template has these required fields: Bug Description, Steps to Reproduce, Expected Behavior, Actual Behavior, fhirpath-rs Version, Rust Version and Operating System. Disclosing AI use in the issue (as the draft does) is consistent with how the project works.",
+  "action": "new_issue",
+  "issue_title": "Quantity ordering compares the display unit instead of the UCUM code; operators and toDate() accept multi-item collections",
+  "issue_body": "**fhirpath-rs version:** octofhir-fhirpath 0.5.11 (the latest release; `main` has no evaluator changes since v0.5.11). Model: `octofhir_fhirschema::EmbeddedSchemaProvider` 0.3.43. Results are the same for R4 and R5.\n**Rust:** 1.97.1 (the build needed `--ignore-rust-version` because the crate declares 1.98). **OS:** Linux x86_64.\n\nEach case below was reproduced with a small standalone program that follows the README: `FhirPathEngine::new(Arc::new(create_function_registry()), provider)`, then the input is read with `Collection::from_json_str` and evaluated with `engine.evaluate(expr, &EvaluationContext::new(input, provider, None, None, None))`.\n\n### 1. `<`, `>`, `<=`, `>=` on a FHIR Quantity use `unit` (the display text) instead of `code`\n\nInput:\n```json\n{\"resourceType\":\"Observation\",\"status\":\"final\",\"code\":{\"text\":\"systolic\"},\n \"valueQuantity\":{\"value\":150,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}}\n```\n| expression | expected | actual |\n|---|---|---|\n| `Observation.value > 140 'mm[Hg]'` | `true` | `{}` |\n| `Observation.value >= 140 'mm[Hg]'` | `true` | `{}` |\n| `Observation.value < 90 'mm[Hg]'` | `false` | `{}` |\n| `Observation.value.where($this > 140 'mm[Hg]').exists()` | `true` | `false` |\n| `Observation.value = 150 'mm[Hg]'` | `true` | `true` (equality is correct) |\n\nWhat changes the result is only the `unit` display text:\n- `{\"value\":84,\"unit\":\"kilograms\",\"code\":\"kg\"}` gives `> 80 'kg'` \u2192 `{}`.\n- With `\"unit\":\"kg\",\"code\":\"Cel\"`, `> 38 'Cel'` \u2192 `{}`. With no `unit` element at all, it \u2192 `true`.\n- If `unit` is the same as `code` (for example `\"[lb_av]\"`), all the comparisons work.\n\nThe ordering operators (`less_than_operator.rs` and the others) pass the Quantity's `unit` field to `quantity_utils::compare_quantities`. Equality goes through the `*_with_codes` path instead. #183 fixed `.code`/`.system` navigation, but this comparison path was not part of that change.\n\nSpec: FHIR R4/R5 \"Use of FHIR Quantity\" says: \"The Mapping from FHIR Quantity to FHIRPath System.Quantity can only be applied if the FHIR Quantity has a UCUM code - i.e. a system of http://unitsofmeasure.org, and a code is present.\" FHIRPath (N1 and 3.0.0) says: \"When comparing quantities, the dimensions of each quantity must be the same, but not necessarily the unit.\"\n\nMany vital-signs resources have this shape (`unit: \"mmHg\"`, `code: \"mm[Hg]\"`; `lbs`/`[lb_av]`). For them, threshold checks return empty, and `where()` filters drop the matching observations.\n\n### 2. Arithmetic and comparison operators use the first item of a multi-item operand instead of raising an error\n\n| expression | expected | actual |\n|---|---|---|\n| `(1 \\| 2) + 1` | error | `2` |\n| `(@2015-01-01 \\| @2016-01-01) + 1 year` | error | `@2016-01-01` |\n| `(@2016-01-01 \\| @2015-01-01) < @2015-06-01` | error | `false` |\n| `(@2015-01-01 \\| @2016-01-01) < @2015-06-01` | error | `true` |\n| `(3 \\| 1) > 2` / `(1 \\| 3) > 2` | error | `true` / `false` |\n\nAs the last rows show, the answer depends on the order of the items. By contrast, `('a' | 'b') & 'c'` already raises an error. The code comment in `less_than_operator.rs` is \"For comparison, we compare the first elements\".\n\nSpec (N1 and 3.0.0, Comparison): \"Both arguments must be collections with single values, and the evaluator will throw an error if either collection has more than one item.\" Math: \"The math operators require each operand to be a single item.\" Singleton evaluation: \"... ELSE The evaluation will end and signal an error to the calling environment\".\n\n### 3. `toDate()`, `toDateTime()` and `toTime()` return empty for multiple items instead of an error\n\n| expression | expected | actual |\n|---|---|---|\n| `('2015' \\| '2016').toDate()` | error | `{}` |\n| `('2015' \\| '2016').toDateTime()` | error | `{}` |\n| `('10:00' \\| '11:00').toTime()` | error | `{}` |\n\n`toInteger()`, `toDecimal()`, `toString()`, `toBoolean()` and `convertsToDate()` already raise \"can only be called on a single item\". It looks like these three functions were not included in the 0.5.8 change \"conversions refuse several items\".\n\nSpec (N1 toDate(), and the same sentence in 3.0.0): \"If the input collection contains multiple items, the evaluation of the expression will end and signal an error to the calling environment.\"\n\n### 4. Integer conversion accepts values outside the 32-bit range\n\n| expression | expected | actual |\n|---|---|---|\n| `'-9999999999'.convertsToInteger()` | `false` | `true` |\n| `'2147483648'.toInteger()` | `{}` | `2147483648` |\n\nArithmetic already applies the 32-bit range (`2147483647 + 1` \u2192 `{}`, and `'2147483648'.toInteger() + 0` \u2192 `{}`), so the conversion functions disagree with the arithmetic.\n\nSpec (N1, 3.0.0 and 3.1.0-ballot): \"The Integer type represents whole numbers in the range -2^31 to 2^31-1.\"\n\n### 5. `repeat()` drops projected items that are equal to input items\n\n| expression | expected | actual |\n|---|---|---|\n| `(1 \\| 2).repeat($this)` | `1, 2` | `{}` |\n| `(1 \\| 2).repeat(iif($this < 3, $this + 1, {}))` | `2, 3` | `1, 2, 3` |\n\nSpec (3.0.0): \"add items to the output collection only if they are not already in the output collection ... adding all items in the input collection to an input queue, then for each item in the input queue evaluate the repeat expression. If the result of the repeat expression is not in the output collection, add it to both the output collection and also the input queue.\"\n\nIn the official test suite, these cases correspond to testQuantityArithmetic95 (case 1), testResultTypes97 and testQuantityArithmetic84 (case 2), testCollectionToDate (case 3), testStringLiteralConvertsToIntegerTooSmall (case 4) and testRepeat6 (case 5). In that cross-engine run, octofhir-fhirpath passes more of the tests than any other engine except the HL7 Java reference implementation.\n\nFound with an independent cross-engine run of the official FHIRPath tests (https://github.com/Frostbyrne/fhirpath-conformance); prepared by an AI system (Claude, Anthropic) and verified by running the snippets above."
+ },
+ {
+  "key": "hapi",
+  "repo": "hapifhir/hapi-fhir",
+  "findings": [
+   {
+    "id": "HAPI-UCUM-throws",
+    "verdict": "ENGINE_BUG",
+    "in_stable_subset": true,
+    "test_ids": "stable: testEquality28, testNEquality24, testEquivalent22, testNotEquivalent22, testLessOrEqual22, testGreatorOrEqual22, testGreaterThan22, testAbs3, Comparable1-3; non-stable: testQuantity*, testLessThan30/31, testEquivalent27/28 and the rest of the HAPI-0274/HAPI-0216 rows",
+    "repro": "Uses HAPI's public API only: FhirContext.forR4Cached().newFhirPath().evaluate(obs, expr, IBase.class) (and the same with forR5Cached), where obs is an inline Observation with valueQuantity {value:185, unit:'kg', system:'http://unitsofmeasure.org', code:'kg'}. On HAPI 9.0.0 (latest release, core 6.10.3) the following all throw UnsupportedOperationException HAPI-0274 (R4) or HAPI-0216 (R5), thrown from HapiWorkerContext.getUcumService() via FHIRPathEngine.qtyEqual/qtyEquivalent/opGreater/opLessThan: `1 'mg' = 1 'mg'`, `1 'mg' = 2 'mg'`, `1 'mg' ~ 1 'mg'`, `1 day = 1 day`, `Observation.value = 185 'kg'`, `Observation.value > 100 'kg'`, `Observation.value < 100 'mg'`. `5 'mg' > 1 'mg'` returns true, so the failure is not consistent across operators. The same thing happens with core forced to 6.10.4 (the version HAPI master pins) and to 7.0.10. Under 7.0.10, `Observation.value > 100 'kg'` works but every `=` and `~` on Quantity still throws. Cause: core's FHIRPathEngine.qtyEqual (r4, tag 6.10.3) checks `if (worker.getUcumService() != null)` and otherwise falls back to comparing values with the same code. HAPI's HapiWorkerContext (r4 line 373, r5 line 306, on master) throws instead of returning null, so even comparisons with identical units crash. org.fhir:ucum is already a runtime dependency of FhirPathR4, so a UcumEssenceService could also be supplied.",
+    "spec_quote": "FHIRPath N1 (2.0.0) 6.1.1, Quantity Equality: \"Implementations are not required to fully support operations on units, but they must at least respect units, recognizing when units differ.\" Also: \"Attempting to operate on quantities with invalid units will result in empty ( { } ).\" The 3.0.0-ballot text (hl7.org/fhirpath/2025Jan) is the same.",
+    "clinical_impact": "Any IFhirPath consumer, such as subscription FHIRPath criteria, CDS-hooks prefetch, MDM matchers or application code, that compares an Observation.valueQuantity to a literal (for example `Observation.value > 100 'kg'` or `= 185 'kg'`) gets an exception rather than a boolean, even when the units are identical.",
+    "existing": "No HAPI issue or PR found on this. I searched 'ucum', 'UcumService', 'HAPI-0274', 'fhirpath in:title' and 'fhirpath quantity' across open and closed items. Related but different: #2328 and #2443 (ucum class missing on the classpath, closed 2021), #6047 (UCUM temperature conversion), #1360 (FHIRPath validation alignment, open since 2019). Open PR #8981 (core 7.0.9 bump) does not touch getUcumService. The matrix's COMPARE.md documents it as 'how HAPI ships' but does not file it."
+   },
+   {
+    "id": "HAPI-core-decimal-eq",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": false,
+    "test_ids": "testEquality31",
+    "repro": "newFhirPath().evaluate(p, '100 = 1.0') returns true on HAPI 9.0.0 (core 6.10.3), core 6.10.4, 7.0.0 and 7.0.1 (R4 and R5). Same for `10 = 1.0`, `200 = 2.0` and `100 = 1.00`. `100 != 1.0` returns false, but `120 = 1.2` returns false. With core 7.0.2 and later forced in, `100 = 1.0` returns false.",
+    "spec_quote": "N1 6.1.1: \"Decimal : values must be equal, trailing zeroes after the decimal are ignored\"",
+    "clinical_impact": "An integer compared with a decimal literal can be reported equal when it is off by a power of ten (10 = 1.0 is true).",
+    "existing": "Fixed upstream in org.hl7.fhir.core 7.0.2. Its release note says: \"fix decimal comparison - only zeros after the decimal point are insignificant (`100 = 1.0` was true)\". HAPI still pins 6.10.3 (9.0.0) and 6.10.4 (master). Open HAPI PR #8981 bumps core to 7.0.9, which includes this fix."
+   },
+   {
+    "id": "HAPI-core-result-types",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": false,
+    "test_ids": "testResultTypes1, testResultTypes2, testResultTypes4, testResultTypes12 and others",
+    "repro": "`(1 + 2) is Integer` returns false, `(1 + 2) is System.Integer` returns false, `(1 + 2) is integer` returns true, `(2 * 3) is Integer` returns false, and `(1 + 2).ofType(Integer)` throws 'The type FHIR.Integer is not valid'. This holds on HAPI 9.0.0 R4 and R5, and with core 6.10.4, 7.0.0, 7.0.2, 7.0.5, 7.0.8 and 7.0.9. Core 7.0.10 gives true/true/false/true and count 1.",
+    "spec_quote": "N1 6.3.1 is: \"this operator returns true if the type of the left operand is the type specified in the second operand\"; operator results are System types (6.6 Math: Integer + Integer gives Integer).",
+    "clinical_impact": "Type guards on computed values give the wrong answer.",
+    "existing": "Fixed only in core 7.0.10. Its release note says: \"the results of operators and functions are System values, as literals are\". PR #8981 targets 7.0.9, which still has this bug."
+   },
+   {
+    "id": "HAPI-core-polarity",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": false,
+    "test_ids": "testPolarityLeading1, testPolarityLeading4",
+    "repro": "`-1 + 2` returns 1, but `-1 + 2 = 1` returns false, while `(-1) + 2 = 1` returns true. `-1 + 2 = 1 and true` throws 'left and right operand have incompatible or invalid types (integer, boolean)'. The leading minus is applied to the whole comparison. Reproduces on HAPI 9.0.0 and on core 6.10.4 through 7.0.9. Fixed in core 7.0.10.",
+    "spec_quote": "N1 6.8 Operator precedence: \"#03 unary + and - ... #05: +, -, & ... #09: =, ~, !=, !~\"",
+    "clinical_impact": "Expressions that start with a negative literal compare incorrectly, for example thresholds on negative values.",
+    "existing": "Core 7.0.10 release note: \"the polarity of a leading or operand value applies to that operand only\". Not in 7.0.9, which is the target of PR #8981."
+   },
+   {
+    "id": "HAPI-core-leading-indexer",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": false,
+    "test_ids": "testIndexerLeading1",
+    "repro": "On a Patient with name[0].given = [Peter, James], `name[0].given = 'Peter' | 'James'` and `name[0].given = ('Peter' | 'James')` both return [Peter, James] (strings) rather than true. The comparison is dropped after a leading indexer. Reproduces on HAPI 9.0.0 R4 and R5 and on core 6.10.4 through 7.0.9. Core 7.0.10 returns true.",
+    "spec_quote": "N1 6.8: \"#02 [] (indexer) ... #07: | ... #09: =\". 6.1.1: if both operands have multiple items, \"Each item must be equal; Comparison is order dependent\".",
+    "clinical_impact": "A filter or criterion of the form X[0].y = ... returns data rather than a boolean, so a where() or an invariant can be silently true.",
+    "existing": "Core 7.0.10 release note: \"a leading indexer\". Not in 7.0.9."
+   },
+   {
+    "id": "HAPI-core-join-empty",
+    "verdict": "DUPLICATE",
+    "in_stable_subset": true,
+    "test_ids": "testJoinEmpty",
+    "repro": "On a Patient with no name.prefix, `name.prefix.join(',')` gives one empty-string item. `.count()` is 1, yet `.exists()` is false. `{}.join(',').count()` is also 1. Reproduces on HAPI 9.0.0 R4 and R5. With core 7.0.10 the result is empty and the count is 0.",
+    "spec_quote": "FHIRPath 3.0.0-ballot join(): \"If the input is empty, the result is empty.\"",
+    "clinical_impact": "Low; it is inconsistent with exists().",
+    "existing": "Fixed in core by 7.0.10 (I did not bisect which version). HAPI pins 6.10.x."
+   }
+  ],
+  "ai_policy": "hapifhir/hapi-fhir AI_POLICY.md (master, read 2026-12-10): \"**All AI usage in any form must be disclosed.** ... **AI should not be used to generate comments or Pull Request descriptions when communicating with maintainers.** Comments are expected to be written by humans. Comments that are believed to be AI generated may be hidden or removed without notice. If you are opening an issue, you are expected to describe the problem in your own words. ... **Fully Autonomous agents are not allowed to be used for contributing to this project.** Pull requests that appear to have been created autonomously will be closed, perhaps without notice. If you wish to include context from an interaction with AI in your comments, it must be in a quote block (e.g., using `>`) and disclosed as such. It must be accompanied by human commentary explaining the relevance and implications of the context.\" Consequence: nothing should be posted by an agent. I prepared only a factual note for a human to rewrite in their own words. Any quoted AI text must go in a `>` block with disclosure.",
+  "action": "human_note_only",
+  "issue_title": "[HUMAN NOTE, not for posting as written] IFhirPath: Quantity = / ~ throws HAPI-0274/HAPI-0216 even for identical units; separately, core bump should target >= 7.0.10 for FHIRPath fixes",
+  "issue_body": "FACTUAL NOTE FOR A HUMAN TO REWRITE IN THEIR OWN WORDS. HAPI's AI_POLICY.md forbids AI-written issues and comments and forbids autonomous agents. Do not paste this text. If you include any of it, put it in a `>` quote block, disclose it as AI-generated, and add your own commentary.\n\nSetup checked (2026-12-10). HAPI 9.0.0 is the latest release on Maven Central; its BOM pins org.hl7.fhir.core 6.10.3, and master pins 6.10.4. I used the public API only: `FhirContext.forR4Cached().newFhirPath().evaluate(resource, expr, IBase.class)` and the same with forR5Cached. Resources were inline, with no context variables, so harness artifacts are ruled out. I re-ran with core forced to 6.10.4, 7.0.0, 7.0.1, 7.0.2, 7.0.5, 7.0.8, 7.0.9 and 7.0.10.\n\n1) HAPI-side bug, not fixed by any core version:\nEquality and equivalence on Quantity values throw, even when the units are identical.\n- `1 'mg' = 1 'mg'` throws UnsupportedOperationException HAPI-0274 (R4) or HAPI-0216 (R5).\n- The same happens for `1 day = 1 day`, `1 'mg' ~ 1 'mg'`, and `Observation.value = 185 'kg'` on an Observation whose valueQuantity is 185 kg (UCUM).\n- `Observation.value > 100 'kg'` also throws on core 6.10.x. `5 'mg' > 1 'mg'` returns true.\n- Stack: HapiWorkerContext.getUcumService() (r4 line 374, r5 line 307) is called from FHIRPathEngine.qtyEqual, qtyEquivalent, opGreater and opLessThan.\n- Cause: core's qtyEqual (r4, 6.10.3) does `if (worker.getUcumService() != null) { ...canonical compare... }` and otherwise falls back to comparing values that have the same code. HAPI's worker context throws instead of returning null, so the fallback is never reached.\n- Possible fixes: return null, or supply `new UcumEssenceService(...)`; org.fhir:ucum is already required on the classpath by FhirPathR4.\n- Spec, FHIRPath N1 6.1.1 Quantity Equality: \"Implementations are not required to fully support operations on units, but they must at least respect units, recognizing when units differ.\"\n- I found no existing HAPI issue or PR. Searched: ucum, UcumService, HAPI-0274, and fhirpath titles, open and closed. Open PR #8981 does not touch getUcumService.\n\n2) Core FHIRPath bugs that HAPI inherits. These are fixed upstream but need a core bump to at least 7.0.10; PR #8981 currently targets 7.0.9.\n- `100 = 1.0` returns true (also `10 = 1.0` and `200 = 2.0`). Fixed in core 7.0.2, so 7.0.9 would fix it.\n- `(1 + 2) is Integer` returns false and `(1 + 2) is integer` returns true. Fixed only in 7.0.10.\n- `-1 + 2 = 1` returns false, and `-1 + 2 = 1 and true` throws. Fixed only in 7.0.10.\n- `name[0].given = 'Peter' | 'James'` returns the given strings rather than true. Fixed only in 7.0.10.\n- `{}.join(',')` returns one empty string instead of empty. Fixed by 7.0.10.\n- The 7.0.10 release notes also add `setLegacyFunctionArgumentFocus(true)` specifically \"for users that depend on it (HAPI)\" for the R4 engine.\n- With HAPI 9.0.0 plus core 7.0.10, the R5 newFhirPath() fails at construction with HAPI-2861 (HapiWorkerContext.getDefinitionsVersion). PR #8981 changes that method to return 0.\n\nSpec references for item 2: N1 6.8 precedence (\"#03 unary + and -\", \"#05 +, -\", \"#07 |\", \"#09 =\"); N1 6.1.1 (\"Decimal : values must be equal, trailing zeroes after the decimal are ignored\"); 3.0.0-ballot join(): \"If the input is empty, the result is empty.\"\n\nMatrix: https://github.com/Frostbyrne/fhirpath-conformance (run 2026-12-10, hapi-r4/hapi-r5 9.0.0 with core 6.10.3). Stable-subset HAPI failures other than the semantic-check rows (HAPI's IFhirPath has no static check) are almost all item 1."
+ },
+ {
+  "key": "suite",
+  "repo": "FHIR/fhir-test-cases",
+  "findings": [
+   {
+    "id": "plastic-number-quantity-addition",
+    "verdict": "TEST_ERRATUM",
+    "test_ids": "testQuantityArithmetic34, 35, 36, 37, 38, 39, 42, 43, 44, 45 (r4, r4b, r5, r6 copies of tests-fhir-*.xml, fhir-test-cases bde5d07; added in a8cff5e, 2026-12-06)",
+    "in_stable_subset": false,
+    "repro": "Standalone Java, org.hl7.fhir.r5 7.0.10 (pinned = latest on Maven Central), SimpleWorkerContextBuilder().fromNothing() + UcumEssenceService, fp.evaluate(null, fp.parse(e)): `2 + 2 'cm'` -> 4 'cm'; `1 + 1 'mg'` -> 2 'mg'; `1 'mg' + 1` -> 2 'mg'; `1 - 3 'mg'` -> -2 'mg'; `1.5 + 1 'mg'` -> 2.5 'mg'; `1 'mg' + 1 '1'` -> 2 'mg'; `(1 day + 1) = 2 days` -> true; `(1 year + 1) = 2 years` -> true. fhirpath.js 6.0.0 (latest): `2 + 2 'cm'` -> [], `1 + 1 'mg'` -> [], `1 'mg' + 1` -> [], `1 'mg' + 1 '1'` -> [], `2 + 2 '1'` -> 4 '1'. In the matrix, every non-reference engine fails 35/37/38 (R4) and 34-39, 42-45 (R5); only medplum passes some in R4. The core behavior was added on purpose (isPlastic() in FHIRPathEngine, commit e065fa16d, 2026-12-06). It is not a harness artifact: the expressions are literal-only, with no input, context variables or JSON decimals.",
+    "spec_quote": "FHIRPath 3.0.0 (STU) and 3.1.0-ballot/CI build, + (addition): \"Note: Performing addition with mixed type parameters of either Integer, Long or Decimal and Quantity will result in an Implicit conversion of the Numeric argument to a Quantity (with the UCUM default unit '1'). This means that unless the unit of the quantity was '1' too, the addition will return empty as the units are not commensurate.\" Example: \"2 + 2 'cm'     // empty ({ }) ; implicit conversion to UCUM default units 2 '1', these units are not commensurate\". 2.0.0 N1 does not cover the mixed case explicitly; its toQuantity gives Integer/Decimal \"the default unit ('1')\".",
+    "clinical_impact": "A dimensionless number added to a dose silently takes on the dose unit (1 'mg' + 1 -> 2 'mg'; 1 'mg' + 1 '1' -> 2 'mg'), where the spec says the result is empty. Engines that follow the spec are marked as failing.",
+    "existing": "No duplicate found in FHIR/fhir-test-cases issues or PRs (open/closed; searched plastic, QuantityArithmetic, default unit, 2 'cm', commensurate). None in HL7/FHIRPath PRs; the latest spec commits (FHIR-58137, 2026-11-19) leave the addition text unchanged. None in hapifhir/org.hl7.fhir.core issues."
+   },
+   {
+    "id": "calendar-ucum-tie-unit",
+    "verdict": "TEST_ERRATUM",
+    "test_ids": "testSystemQuantity16 (r4, r4b, r5, r6)",
+    "in_stable_subset": false,
+    "repro": "core 7.0.10 standalone: `(4 days + 1 'd').unit` -> 'd'; `(1 'd' + 4 days).unit` -> 'd'; `(1 hour + 1 'h').unit` -> 'h' (always the UCUM unit, whatever the operand order). fhirpath.js 6.0.0: `(4 days + 1 'd').unit` -> 'days', `(1 'd' + 4 days).unit` -> 'd' (left operand). fhirpath.js and octofhir both return 'days' in the matrix. The suite's own testSystemQuantity14 expects `(4 days + 1 day).unit` = 'days'.",
+    "spec_quote": "3.0.0 and 3.1.0-ballot, Unit Conversions / Most/Least Granular Unit: \"If the conversion factors are 1 (the units are equal), then choose the unit of the operator's left argument. This is required for both quantity addition (most granular) and quantity equivalence (least granular).\" The calendar table gives day/days \"= 1 'd'\", and the note says \"For all but years and months, calendar durations are both equal and equivalent to the corresponding UCUM definite-time duration unit.\"",
+    "clinical_impact": "Low. It only affects the unit label of a day/hour duration sum. The test's description ('the UCUM unit') states a rule that the spec does not have.",
+    "existing": "No duplicate found. PR #327 (singular/plural keywords in equality) is a separate topic."
+   },
+   {
+    "id": "negative-round-precision",
+    "verdict": "DUPLICATE",
+    "test_ids": "testNegativeRoundPrecision",
+    "in_stable_subset": false,
+    "repro": "core 7.0.10: `1.5.round(-1)` -> [] (no error); the test expects empty with no invalid attribute.",
+    "spec_quote": "2.0.0, 3.0.0 and 3.1.0-ballot round(): \"If specified, the number of digits of precision must be >= 0 or the evaluation will end and signal an error to the calling environment.\"",
+    "existing": "Already covered by open FHIR/fhir-test-cases PR #356 (alexzautke)."
+   },
+   {
+    "id": "large-exponent-qty-other-unit",
+    "verdict": "SPEC_AMBIGUITY",
+    "test_ids": "testLargeExponentQtyEqualOtherUnit, testLargeExponentQtyEqualOtherUnitElement, testLargeExponentQtyLessOtherUnit (+ other testLargeExponents arithmetic-gives-empty tests)",
+    "in_stable_subset": false,
+    "repro": "Input 1e999999999 kg. The suite expects `= 1 'g'` and `< 1 'g'` to be empty, but `= 1 'kg'` false, `~ 1 'g'` false and toString '1E+999999999 kg'. fhirpath.js and fhirpathpy return false. Several engines (octofhir, firely, hapi) error at JSON or model load.",
+    "spec_quote": "The spec gives no rule for values outside the implementation's Decimal range in unit conversion. Arithmetic overflow gives empty. Equality with commensurable units says to convert. So the expected empty is an implementation-limit choice, not something the spec text rules out or requires.",
+    "existing": "Not reported. Not strong enough to file."
+   },
+   {
+    "id": "toQuantity-calendar-year-string",
+    "verdict": "SPEC_AMBIGUITY",
+    "test_ids": "testSystemQuantity19, testSystemQuantity20",
+    "in_stable_subset": false,
+    "repro": "core 7.0.10: `'1 year'.toQuantity().unit` -> 'a'; `'1 year'.toQuantity() = 1 year` -> []. fhirpath.js and octofhir: 'year'.",
+    "spec_quote": "toQuantity regex has a separate (?'time'[a-zA-Z]+) group for calendar keywords, and '4 days'.toQuantity() is listed as a valid quantity string. But the test's own description says 'what a calendar year in a string means is before the committee'.",
+    "existing": "The test author acknowledges it is open; not filed."
+   },
+   {
+    "id": "calendar-year-addition",
+    "verdict": "SPEC_AMBIGUITY",
+    "test_ids": "testSystemQuantity17",
+    "in_stable_subset": false,
+    "repro": "core: `(1 year + 1 year).unit` -> 'years'; fhirpath.js/octofhir -> 'year'.",
+    "spec_quote": "3.0.0: \"Note: Quantity addition with month or year units requires explicit conversion, otherwise the result is empty.\" This sentence is about conversion. The spec gives no rule for whether the singular or plural keyword is kept.",
+    "existing": "Related to PR #327 (singular/plural)."
+   },
+   {
+    "id": "core-fromPackage-duplicate-spdx",
+    "verdict": "ENGINE_BUG",
+    "test_ids": "(harness setup; not a suite test)",
+    "in_stable_subset": false,
+    "repro": "org.hl7.fhir.r5 7.0.10 (latest), cache in a fresh /tmp folder, classpath without HAPI validation-resource or structure jars: `new SimpleWorkerContext.SimpleWorkerContextBuilder().fromPackage(new FilesystemPackageCacheManager.Builder().withCacheFolder(tmp).build().loadPackage(\"hl7.fhir.r5.core\",\"5.0.0\"))` -> DefinitionException: Duplicate Resource http://hl7.org/fhir/spdx-license of type CodeSystem (existing version 5.0.0, new version 84728b7). The second copy is spdx.json inside org.hl7.fhir.utilities-7.0.10.jar. Workaround: fromNothing() + setAllowLoadingDuplicates(true) + loadFromPackage.",
+    "existing": "No issue in hapifhir/org.hl7.fhir.core (searched spdx-license, Duplicate Resource). It could be added as a comment to our open #2949 or filed separately. It is outside this fhir-test-cases errata draft."
+   }
+  ],
+  "ai_policy": "FHIR/fhir-test-cases has no AI-contribution policy (README, .github and the FHIR org .github were checked; there is no CONTRIBUTING file). README 'Contribution Policy' quoted in full: \"Contributions are welcome, but are almost always tied to contributions made to the repositories that use this material as part of their test regime.\" and \"All contributions must be made in public through this GitHub as a PR, or as comments on other GitHub repositories, or on a public zulip channel\". Issues are enabled (has_issues=true, 22 open), but the stated route is a PR or Zulip (chat.fhir.org #tooling). The maintainer (Grahame Grieve) wrote both the tests and the core behavior on purpose, so an issue asking whether the spec or the tests should change fits better than an errata PR. Disclose AI preparation, as the closing line does.",
+  "action": "new_issue",
+  "issue_title": "FHIRPath tests: a plain number added to a quantity takes the quantity's unit, but the spec says the result is empty (2 + 2 'cm')",
+  "issue_body": "The FHIRPath tests added in a8cff5e (\"Add more fhirpath test cases for type reasoning\", 2026-12-06) expect an Integer or Decimal added to a Quantity to take the other operand's unit (\"a plain number is plastic\"). The FHIRPath spec text says the opposite. The same tests are in the r4, r4b, r5 and r6 copies of `tests-fhir-*.xml` (checked at bde5d07).\n\n### 1. Integer/Decimal (or unit '1') + Quantity\n\n| test | expression | expected in the suite | per the spec text |\n|---|---|---|---|\n| testQuantityArithmetic34 | `1 'mg' + 1` | `2 'mg'` | empty |\n| testQuantityArithmetic35 | `1 + 1 'mg'` | `2 'mg'` | empty |\n| testQuantityArithmetic36 | `3 'mg' - 1` | `2 'mg'` | empty |\n| testQuantityArithmetic37 | `1 - 3 'mg'` | `-2 'mg'` | empty |\n| testQuantityArithmetic38 | `1.5 + 1 'mg'` | `2.5 'mg'` | empty |\n| testQuantityArithmetic39 | `1 'mg' + 1 '1'` | `2 'mg'` | empty |\n| testQuantityArithmetic42 | `(1 day + 1) = 2 days` | `true` | empty |\n| testQuantityArithmetic43 | `(1 year + 1) = 2 years` | `true` | empty |\n| testQuantityArithmetic44 | `(1 'mg' + 1) is System.Quantity` | `true` | empty |\n| testQuantityArithmetic45 | `(Observation.value + 1) = 186 '[lb_av]'` | `true` | empty |\n\n(testQuantityArithmetic40/41, `1 '1' + 1` and `1 '1' - 3 '1'`, agree with the spec.)\n\nFHIRPath 3.0.0 (STU), and unchanged in 3.1.0-ballot and the current CI build, section + (addition):\n\n> Note: Performing addition with mixed type parameters of either Integer, Long or Decimal and Quantity will result in an Implicit conversion of the Numeric argument to a Quantity (with the UCUM default unit '1'). This means that unless the unit of the quantity was '1' too, the addition will return empty as the units are not commensurate.\n\n> `2 + 2 'cm'     // empty ({ }) ; implicit conversion to UCUM default units 2 '1', these units are not commensurate`\n\nResults from a standalone run (no test harness), literal-only expressions:\n\n```\norg.hl7.fhir.r5 7.0.10 (SimpleWorkerContextBuilder().fromNothing() + UcumEssenceService, FHIRPathEngine.evaluate):\n2 + 2 'cm'      => 4 'cm'      (spec example: empty)\n1 + 1 'mg'      => 2 'mg'\n1 'mg' + 1 '1'  => 2 'mg'\n(1 year + 1) = 2 years => true\n\nfhirpath.js 6.0.0:\n2 + 2 'cm'      => []\n1 + 1 'mg'      => []\n1 'mg' + 1 '1'  => []\n2 + 2 '1'       => [4 '1']\n```\n\nThe org.hl7.fhir.core behavior looks intentional (`isPlastic()` in FHIRPathEngine, e065fa16d). If \"plastic\" numbers are the intended direction, the spec text and its `2 + 2 'cm'` example would need a change through HL7 Jira first. Until then, the tests fail every implementation that follows the published text. In our cross-engine run, all non-reference engines fail 35/37/38 on R4 and 34-39 and 42-45 on R5 (fhirpath.js, fhirpathpy, Firely, HAPI, octofhir). The clinical concern: a dimensionless number added to a dose silently becomes milligrams.\n\nSuggested change: expect an empty result for 34-39 and 42-45, or mark them as depending on a pending spec change.\n\n### 2. testSystemQuantity16: which unit wins when a calendar keyword and a UCUM unit are equal\n\n`(4 days + 1 'd').unit` is expected to be `d` (description: \"a calendar keyword and the UCUM unit ...: the UCUM unit\"). The spec, section Unit Conversions / Most/Least Granular Unit (3.0.0 and 3.1.0-ballot):\n\n> If the conversion factors are 1 (the units are equal), then choose the unit of the operator's left argument. This is required for both quantity addition (most granular) and quantity equivalence (least granular).\n\nand the calendar table gives `day/days = 1 'd'`. So the left operand's unit applies, `days`, which is what the suite's own testSystemQuantity14 expects for `(4 days + 1 day).unit`. core 7.0.10 returns `d` for both `(4 days + 1 'd')` and `(1 'd' + 4 days)`. fhirpath.js 6.0.0 returns `days` and `'d'` respectively, following the left operand.\n\nNot included above: testNegativeRoundPrecision is already covered by #356. testSystemQuantity19 (`'1 year'.toQuantity()`) is marked in its own description as before the committee.\n\nFound with an independent cross-engine run of the official FHIRPath tests (https://github.com/Frostbyrne/fhirpath-conformance); prepared by an AI system (Claude, Anthropic) and verified by running the snippets above."
+ }
+]

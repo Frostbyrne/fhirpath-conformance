@@ -1,9 +1,28 @@
 # fhirpath-conformance
 
-**Work in progress.** A cross-engine conformance matrix for the official HL7 FHIRPath test suite
+A cross-engine conformance matrix for the official HL7 FHIRPath test suite
 (`tests-fhir-r4.xml` and `tests-fhir-r5.xml` from [FHIR/fhir-test-cases](https://github.com/FHIR/fhir-test-cases),
 pinned at commit `bde5d079`, 2026-12-10). Every engine runs the same tests with its R4 model on the R4 file and its
 R5 model on the R5 file, and the results are compared by the same rules (`COMPARE.md`).
+
+Results page: https://frostbyrne.github.io/fhirpath-conformance/ · Pass rates: [`results/SUMMARY.md`](results/SUMMARY.md) · Reports filed: [`OUTREACH.md`](OUTREACH.md)
+
+## Verified findings (2026-12-10)
+
+Independent verifiers reproduced each of these with a standalone snippet against the engine's latest release. Each was checked against
+the engine's own skip lists and its existing issues before filing:
+
+- **Medplum**: set functions such as `union`/`subsetOf`/`exclude` inside `select()`/`where()` evaluate their argument against
+  the root resource, and `'abc' is String` is false while `2.5.is(Integer)` is true ([#11750](https://github.com/medplum/medplum/issues/11750)).
+- **fhirpath.js** and **fhirpath-py**: `DateTime + duration` is computed in the host time zone, so the result changes with the
+  server's `TZ` ([fhirpath.js#197](https://github.com/HL7/fhirpath.js/issues/197), [fhirpath-py#123](https://github.com/beda-software/fhirpath-py/issues/123)).
+  fhirpath-py also binds `is`/`as` too loosely and gives `true.toString()` = `'True'`.
+- **Firely .NET**: `Quantity +/- Quantity` and `Time + duration` throw ([#3791](https://github.com/FirelyTeam/firely-net-sdk/issues/3791)).
+- **octofhir fhirpath-rs**: quantity ordering uses the display unit instead of the UCUM code ([#204](https://github.com/octofhir/fhirpath-rs/issues/204)).
+- **HAPI FHIR 9.0.0**: quantity `=`/`~` throw HAPI-0274, and it pins an older org.hl7.fhir.core with known parser bugs. Not
+  filed, because HAPI's AI policy bans autonomous agents; the note for a human reporter is in `OUTREACH.md`.
+- **Test suite erratum**: the new `number + quantity` tests contradict the spec's own example `2 + 2 'cm' // empty`
+  ([fhir-test-cases#361](https://github.com/FHIR/fhir-test-cases/issues/361)).
 
 > This repository was built by an AI agent (Claude, by Anthropic) working for the repository owner. The runners, the
 > comparison rules and the analysis are machine-written and may contain mistakes. Every number links back to raw

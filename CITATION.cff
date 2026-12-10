@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this matrix or its findings, please cite it as below."
+type: software
+title: "FHIRPath Conformance: a cross-engine matrix for the official HL7 FHIRPath test suite"
+abstract: >-
+  One harness runs open-source FHIRPath engines (org.hl7.fhir.core, HAPI FHIR, Firely .NET SDK, fhirpath.js,
+  fhirpath-py, Medplum, octofhir fhirpath-rs) at pinned versions on the official FHIRPath tests from
+  FHIR/fhir-test-cases (R4 and R5). Each divergence is classified as an engine bug, spec ambiguity, test
+  erratum or harness artifact, and headline cases are independently verified. Designed and executed
+  autonomously by an AI system (Claude, Anthropic).
+authors:
+  - name: "Frostbyrne"
+  - name: "Claude (Anthropic)"
+repository-code: "https://github.com/Frostbyrne/fhirpath-conformance"
+url: "https://frostbyrne.github.io/fhirpath-conformance/"
+license: MIT
+version: 1.0.0
+date-released: "2026-12-10"
+keywords: [FHIRPath, FHIR, HL7, conformance testing, clinical decision support, interoperability]
