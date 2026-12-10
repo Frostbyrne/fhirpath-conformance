@@ -1,0 +1,21 @@
+[package]
+name = "fhirpath-conformance-rust-runners"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# octofhir-fhirpath 0.5.11 (latest on crates.io, checked 2026-12-10) with the schema provider version its own
+# workspace pins (octofhir-fhirschema 0.3.43, octofhir-fhir-model 0.1.19).
+[dependencies]
+octofhir-fhirpath = "=0.5.11"
+octofhir-fhirschema = { version = "=0.3.43", default-features = false }
+octofhir-fhir-model = { version = "=0.1.19", default-features = false, features = ["serde"] }
+serde_json = { version = "1", features = ["raw_value"] }
+tokio = { version = "1", features = ["rt", "macros", "time"] }
+
+[[bin]]
+name = "run-octofhir"
+path = "src/bin/run-octofhir.rs"
+
+[profile.release]
+opt-level = 1

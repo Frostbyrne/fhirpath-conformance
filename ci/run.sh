@@ -43,12 +43,12 @@ case "$tc" in
     /tmp/venv/bin/pip freeze > out/versions-python.txt
     ;;
   dotnet)
-    for v in R4 R5; do
-      (cd runners/firely && dotnet build -c Release -p:FhirModel=$v -o "bin-$v" -nologo -v q) || echo "BUILD FAILED $v"
+    for v in r4 r5; do
+      (cd runners/firely/$v && dotnet build -c Release -o bin -nologo -v q) || echo "BUILD FAILED firely $v"
+      (cd runners/firely/$v && dotnet list package --include-transitive) >> out/versions-dotnet.txt 2>&1 || true
     done
-    run firely r4 dotnet runners/firely/bin-R4/firely-runner.dll
-    run firely r5 dotnet runners/firely/bin-R5/firely-runner.dll
-    (cd runners/firely && dotnet list package --include-transitive) > out/versions-dotnet.txt 2>&1 || true
+    run firely r4 dotnet runners/firely/r4/bin/firely-runner.dll
+    run firely r5 dotnet runners/firely/r5/bin/firely-runner.dll
     ;;
   rust)
     (cd runners/rust && cargo build --release --locked) || echo "BUILD FAILED rust"

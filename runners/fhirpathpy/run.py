@@ -10,7 +10,9 @@ Result items: type from fhirpathpy's own TypeInfo.from_value(), value from its o
 asStr), see COMPARE.md.
 """
 import json
+import multiprocessing as mp
 import os
+import resource
 import sys
 import time
 from decimal import Decimal
@@ -90,7 +92,29 @@ def run(c):
     return r
 
 
+TIMEOUT = float(os.environ.get("CASE_TIMEOUT", "20"))
+MEM = int(os.environ.get("CASE_MEMORY_MB", "2048")) * 1024 * 1024
+
+
+def worker(conn):
+    """Evaluates cases sent over the pipe. Runs in a child process with an address-space limit, so that a case that
+    never finishes, or one that needs unbounded memory (e.g. a Decimal with a billion-digit exponent), can be stopped
+    by killing the child without taking the runner (or the machine) down."""
+    resource.setrlimit(resource.RLIMIT_AS, (MEM, MEM))
+    while True:
+        c = conn.recv()
+        if c is None:
+            return
+        try:
+            conn.send(run(c))
+        except MemoryError:
+            conn.send({"id": c["id"], "engine": ENGINE, "ok": False, "result": [], "phase": "eval",
+                       "error": "MemoryError (over the runner's memory limit)"})
+
+
 def main():
+    ctx = mp.get_context("fork")
+    proc = conn = None
     with open(sys.argv[1], encoding="utf-8") as src, open(sys.argv[2], "w", encoding="utf-8") as dst:
         for line in src:
             if not line.strip():
@@ -98,8 +122,31 @@ def main():
             c = json.loads(line)
             if c.get("skip"):
                 continue
-            dst.write(json.dumps(run(c)) + "\n")
+            if proc is None or not proc.is_alive():
+                conn, child = ctx.Pipe()
+                proc = ctx.Process(target=worker, args=(child,), daemon=True)
+                proc.start()
+            t0 = time.time()
+            conn.send(c)
+            if conn.poll(TIMEOUT):
+                try:
+                    r = conn.recv()
+                except EOFError:
+                    r = {"id": c["id"], "engine": ENGINE, "ok": False, "result": [], "phase": "eval",
+                         "error": "the worker process died (crash)"}
+                    proc = None
+            else:
+                proc.kill()
+                proc.join()
+                proc = None
+                r = {"id": c["id"], "engine": ENGINE, "ok": False, "result": [], "phase": "timeout",
+                     "error": f"no answer within {TIMEOUT:g} s (worker killed)"}
+            r["ms"] = int((time.time() - t0) * 1000)
+            dst.write(json.dumps(r) + "\n")
             dst.flush()
+        if proc is not None and proc.is_alive():
+            conn.send(None)
+            proc.join(5)
 
 
 if __name__ == "__main__":
