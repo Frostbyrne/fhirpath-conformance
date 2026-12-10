@@ -271,9 +271,42 @@ Core-suite tests (non-extension, not skipped) that at least one run fails, by ho
 
 ### r4: 765 tests failed by at least one of 8 runs; 0 failed by all
 
+Passed by hl7core but failed by every other engine (fhirpath-js, fhirpathpy, firely, hapi, medplum, octofhir): 61 tests. These are where the suite and the reference implementation agree with each other and with no other engine; some may be behaviour the spec leaves open (see the groups' descriptions in the suite).
+
+| group | tests | examples |
+|---|---:|---|
+| testLargeExponents | 22 | testHugeQtyLowBoundaryPrecision: `1.5 'kg'.lowBoundary(999999999)`<br>testHugeRoundPrecision: `1.5.round(2000000000)` |
+| isSemanticChecks | 14 | isEffectOnLogic3Base: `$this.toString().length() > 10`<br>isGuardAndBad: `$this is Period and $this.toString().length() >= 10` |
+| testSystemQuantity | 6 | testQuantityUnitOnly2: `Parameters.parameter[4].value + 1 'mg'`<br>testSystemQuantity12: `(Observation.value + 1 'kg').unit` |
+| HighBoundary | 5 | HighBoundaryDecimalCarry1: `9.95.highBoundary(1)`<br>HighBoundaryDecimalCarry2: `0.996.highBoundary(1)` |
+| testQuantityArithmetic | 4 | testQuantityArithmetic35: `1 + 1 'mg'`<br>testQuantityArithmetic37: `1 - 3 'mg'` |
+| testTypeNames | 3 | testTypeNames63: `(4 'mg') is Quantity`<br>testTypeNames65: `(4 'mg').is(Quantity)` |
+| testBasics | 2 | testSimpleFail: `name.given1`<br>testSimpleWithWrongContext: `Encounter.name.given` |
+| testObservations | 2 | testPolymorphismAsB: `(Observation.value as Period).unit`<br>testPolymorphismB: `Observation.valueQuantity.unit` |
+| LowBoundary | 1 | LowBoundaryDecimalExponent2: `Parameters.parameter[1].value.lowBoundary()` |
+| polymorphics | 1 | testPolymorphicsB: `Observation.valueQuantity.exists()` |
+| testDollar | 1 | testDollarOrderNotAllowed: `Patient.children().skip(1)` |
+
 Failed by hl7core (the reference implementation) only: 0
 
 ### r5: 689 tests failed by at least one of 7 runs; 0 failed by all
+
+Passed by hl7core but failed by every other engine (fhirpath-js, fhirpathpy, firely, hapi, octofhir): 69 tests. These are where the suite and the reference implementation agree with each other and with no other engine; some may be behaviour the spec leaves open (see the groups' descriptions in the suite).
+
+| group | tests | examples |
+|---|---:|---|
+| testLargeExponents | 22 | testHugeQtyLowBoundaryPrecision: `1.5 'kg'.lowBoundary(999999999)`<br>testHugeRoundPrecision: `1.5.round(2000000000)` |
+| isSemanticChecks | 14 | isEffectOnLogic3Base: `$this.toString().length() > 10`<br>isGuardAndBad: `$this is Period and $this.toString().length() >= 10` |
+| testQuantityArithmetic | 11 | testQuantityArithmetic34: `1 'mg' + 1`<br>testQuantityArithmetic35: `1 + 1 'mg'` |
+| testSystemQuantity | 6 | testQuantityUnitOnly2: `Parameters.parameter[4].value + 1 'mg'`<br>testSystemQuantity12: `(Observation.value + 1 'kg').unit` |
+| HighBoundary | 5 | HighBoundaryDecimalCarry1: `9.95.highBoundary(1)`<br>HighBoundaryDecimalCarry2: `0.996.highBoundary(1)` |
+| testTypeNames | 3 | testTypeNames63: `(4 'mg') is Quantity`<br>testTypeNames65: `(4 'mg').is(Quantity)` |
+| testBasics | 2 | testSimpleFail: `name.given1`<br>testSimpleWithWrongContext: `Encounter.name.given` |
+| testObservations | 2 | testPolymorphismAsB: `(Observation.value as Period).unit`<br>testPolymorphismB: `Observation.valueQuantity.unit` |
+| LowBoundary | 1 | LowBoundaryDecimalExponent2: `Parameters.parameter[1].value.lowBoundary()` |
+| polymorphics | 1 | testPolymorphicsB: `Observation.valueQuantity.exists()` |
+| testDollar | 1 | testDollarOrderNotAllowed: `Patient.children().skip(1)` |
+| testIif | 1 | testIif6: `iif('non boolean criteria', 'true-result', 'false-result')` |
 
 Failed by hl7core (the reference implementation) only: 0
 

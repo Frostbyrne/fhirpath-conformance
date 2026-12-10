@@ -437,6 +437,21 @@ def main():
                     [e.get("value") if e.get("value") is not None else f"({e.get('type')})" for e in c["expected"]], 60)
                 L.append(f"| {c['group']} | {c['name']} | `{short(c['expression'], 70).replace('|', '¦')}` | {exp.replace('|', '¦')} |")
             L.append("")
+        others = [k for k in ks if k[0] != "hl7core" and not k[0].endswith("-precise")]
+        if len(others) >= 2 and any(k[0] == "hl7core" for k in ks):
+            ob = [x for x in rows if all(res[k][x[1]["id"]][0] in ("fail", "error") for k in others)
+                  and res[("hl7core", s)][x[1]["id"]][0] == "pass"]
+            L += [f"Passed by hl7core but failed by every other engine ({', '.join(k[0] for k in others)}): {len(ob)} "
+                  "tests. These are where the suite and the reference implementation agree with each other and with no "
+                  "other engine; some may be behaviour the spec leaves open (see the groups' descriptions in the suite).", "",
+                  "| group | tests | examples |", "|---|---:|---|"]
+            byg = collections.defaultdict(list)
+            for _, c, _ in ob:
+                byg[c["group"]].append(c)
+            for g, cs in sorted(byg.items(), key=lambda x: -len(x[1])):
+                ex = "<br>".join(f"{c['name']}: `{short(c['expression'], 60)}`".replace("|", "¦") for c in cs[:2])
+                L.append(f"| {g} | {len(cs)} | {ex} |")
+            L.append("")
         ref = [k for k in ks if k[0] == "hl7core"]
         if ref:
             only_ref_fail = [x for x in rows if x[2] == ["hl7core"]]
