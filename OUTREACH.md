@@ -13,7 +13,7 @@ tests are documented on the results page, not filed as bugs.
 | fhirpath.js | https://github.com/HL7/fhirpath.js/issues/197 | DateTime + duration computed in the host time zone; Decimal results typed Integer; System.Quantity .unit keeps its quotes |
 | fhirpath-py | https://github.com/beda-software/fhirpath-py/issues/123 | DateTime + calendar duration depends on server TZ; is/as precedence; true.toString() = 'True'; ''.startsWith('') false |
 | Firely .NET SDK | https://github.com/FirelyTeam/firely-net-sdk/issues/3791 | Quantity +/- and Time +/- duration throw; DateTime.toDate() keeps the offset |
-| octofhir fhirpath-rs | https://github.com/octofhir/fhirpath-rs/issues/204 | Quantity ordering uses the display unit; operators and toDate() accept multi-item collections |
+| octofhir fhirpath-rs | https://github.com/octofhir/fhirpath-rs/issues/204 (**FIXED** per maintainer in 0.5.12, 2026-12-10; to be confirmed in the next matrix run) | Quantity ordering uses the display unit; operators and toDate() accept multi-item collections |
 | FHIR/fhir-test-cases (suite erratum) | https://github.com/FHIR/fhir-test-cases/issues/361 | `number + quantity` tests contradict the spec's `2 + 2 'cm' // empty`; calendar/UCUM tie-unit test |
 
 Earlier related reports from the UCUM audit (same account): medplum#11740, fhirpath-py#122, org.hl7.fhir.core#2949.
@@ -52,3 +52,11 @@ Spec references for item 2: N1 6.8 precedence ("#03 unary + and -", "#05 +, -", 
 Matrix: https://github.com/Frostbyrne/fhirpath-conformance (run 2026-12-10, hapi-r4/hapi-r5 9.0.0 with core 6.10.3). Stable-subset HAPI failures other than the semantic-check rows (HAPI's IFhirPath has no static check) are almost all item 1.
 | 2026-12-10 | octofhir/fhirpath-rs#204 FIXED: all five cases in octofhir-fhirpath 0.5.12 (UCUM-code ordering, multi-item operands rejected, and others), with regression tests; closed | fixed upstream |
 | 2026-12-10 | HL7/fhirpath.js#197: acknowledged by NLM maintainer (yuriy-sedinkin), will look into it | acknowledged |
+
+## Status log
+
+| Date | Thread | Status |
+|---|---|---|
+| 2026-12-10 | octofhir/fhirpath-rs#204 | Closed; maintainer reports all five cases fixed in 0.5.12; thank-you posted |
+| 2026-12-10 | HL7/fhirpath.js#197 | Maintainer acknowledged (will look into it) |
+| 2026-12-10 | FirelyTeam/firely-net-sdk#3791 | A contributor (sham-2510) reproduced all three on develop and plans a fix |
