@@ -48,7 +48,11 @@ public class CoreR5 {
 
   public static void main(String[] a) throws Exception {
     NpmPackage npm = new FilesystemPackageCacheManager.Builder().build().loadPackage("hl7.fhir.r5.core", "5.0.0");
-    SimpleWorkerContext ctx = new SimpleWorkerContext.SimpleWorkerContextBuilder().withDefaultParams().fromPackage(npm);
+    // SimpleWorkerContextBuilder.fromPackage(npm) fails in 7.0.10 ("Duplicate Resource http://hl7.org/fhir/spdx-license":
+    // build() adds its own copy of the SPDX CodeSystem after the package's), so load the package into an empty context
+    SimpleWorkerContext ctx = new SimpleWorkerContext.SimpleWorkerContextBuilder().fromNothing();
+    ctx.setAllowLoadingDuplicates(true);
+    ctx.loadFromPackage(npm, null, true);
     try (InputStream ue = CoreR5.class.getClassLoader().getResourceAsStream("ucum-essence.xml")) {
       if (ue != null) ctx.setUcumService(new UcumEssenceService(ue));
       else System.err.println("WARNING: ucum-essence.xml not on the classpath: no UCUM service");

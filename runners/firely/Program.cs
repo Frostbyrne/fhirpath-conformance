@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Hl7.Fhir.ElementModel;
 using Hl7.Fhir.FhirPath;
+using Hl7.Fhir.Model;  // ToPocoNode() for a Resource
 using Hl7.Fhir.Serialization;
 using Hl7.FhirPath;
 using PocoNode = Hl7.Fhir.Model.PocoNode;
@@ -74,7 +75,7 @@ foreach (var line in File.ReadLines(args[0]))
     var o = new JsonObject { ["id"] = (string)c["id"]!, ["engine"] = engine, ["ok"] = true, ["result"] = new JsonArray(), ["error"] = null, ["phase"] = null };
     var sw = Stopwatch.StartNew();
     var phase = "load";
-    var task = Task.Run(() =>
+    var task = System.Threading.Tasks.Task.Run(() =>
     {
         PocoNode? input = c["inputfile"] is JsonValue ? Load(c) : null;
         phase = "parse";

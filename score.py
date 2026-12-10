@@ -83,14 +83,16 @@ def compare_item(exp, got):
     if et and gt is not None and norm_type(et) != norm_type(gt):
         problems.append("type")
     if ev not in (None, ""):
-        e = norm_value(ev, et)
-        g = norm_value(gv, et if gt is None else gt) if gv is not None else None
+        # an untyped expected output (some R4 tests) is read with the engine's type
+        tt = et or gt
+        e = norm_value(ev, tt)
+        g = norm_value(gv, gt or et) if gv is not None else None
         if g is None:
             problems.append("value")
         elif e != g:
-            if norm_type(et) == "decimal" and same_number(e, g):
+            if norm_type(tt) == "decimal" and same_number(e, g):
                 problems.append("precision")
-            elif norm_type(et) == "quantity":
+            elif norm_type(tt) == "quantity":
                 me, mg = QTY.match(e), QTY.match(g)
                 if me and mg and (me.group(2) or me.group(3)) == (mg.group(2) or mg.group(3)) and same_number(me.group(1), mg.group(1)):
                     problems.append("precision")
