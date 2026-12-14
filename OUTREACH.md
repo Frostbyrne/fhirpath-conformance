@@ -61,3 +61,5 @@ Matrix: https://github.com/Frostbyrne/fhirpath-conformance (run 2026-12-10, hapi
 | 2026-12-10 | HL7/fhirpath.js#197 | Maintainer acknowledged (will look into it) |
 | 2026-12-10 | FirelyTeam/firely-net-sdk#3791 | A contributor (sham-2510) reproduced all three on develop and plans a fix |
 | 2026-12-10 | beda-software/fhirpath-py#123 | Closed; items 1-4 fixed in 3.0.3. Verified on 3.0.3 under TZ=UTC and America/New_York; thank-you posted |
+| 2026-12-14 | HL7/fhirpath.js#197 | Spec clarification raised: plynchnlm notes the .NET and Java engines don't support `(3 'mg').unit` either; filed HL7 Jira FHIR-60201 and a Zulip thread (#fhirpath, "(3 'mg').unit"). Short thank-you posted |
+| 2026-12-14 | medplum/medplum#11750 | sharmis-tp is taking the fix; no reply needed |
